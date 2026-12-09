@@ -88,3 +88,30 @@ missed.
 - A front-end that opted the front page options into
   `nextjs_revalidate_site_setting_options` as ADR 0037's stopgap may drop them.
   Keeping them only adds a `settings` change beside the `all`.
+
+## Amended for #223: a site may name its own routing settings
+
+The consequence above — a site's own routing setting is not caught — is
+lifted. The decision is unchanged: what a site names reports the same
+`{ "subject": "all" }`, one per request, merged with WordPress's.
+
+**`nextjs_revalidate_routing_setting_options` names them**, beside
+`nextjs_revalidate_site_setting_options`. It is given the list WordPress owns
+and returns option names, read every time an option changes so a filter added
+late still counts. An option it adds — `woocommerce_permalinks`, a post type
+plugin's slug option — reports when it is added, updated to a different value,
+or deleted, exactly as WordPress's do. It names whole options only: Polylang's
+routing keys live inside the `polylang` option and stay with its integration.
+
+**It can add, not remove.** WordPress's seven stay routing settings whatever the
+filter returns. Removing one would bring back the regression this ADR fixed —
+paths moved, and nothing expired — for a reason the filter cannot see. A
+front-end that must not rebuild on one already has `nextjs_revalidate_change`,
+which drops the change itself and says so where it is done.
+
+**What it returns is cleaned, not trusted**, as `SiteSettings` treats its own
+filter: a result that is not a list names nothing beyond WordPress's own, an
+entry that is not a non-empty string is dropped, and a name given twice — or one
+WordPress already owns — is on the list once.
+
+A new filter is public API, so this waits for a minor release (2.2.0).

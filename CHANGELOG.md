@@ -4,6 +4,23 @@ What changed in each release of Next.js Revalidate, newest first, and what a
 site has to do about it. Releases before 2.0.0 are listed in the changelog of
 [`readme.txt`](readme.txt).
 
+## Unreleased
+
+Contract version **2**, unchanged: an option a site names reports the `all`
+change WordPress's routing settings already send.
+
+- **Added:** the
+  [`nextjs_revalidate_routing_setting_options`](README.md#nextjs_revalidate_routing_setting_options)
+  filter names a site's own **routing settings** — an option a plugin or theme
+  stores that moves paths, such as WooCommerce's `woocommerce_permalinks`. One it
+  names reports a revalidate all of the whole site when it is added, updated to a
+  different value, or deleted, merged with any other in the request, as
+  WordPress's own do. Until now a site's own routing setting was not caught, and
+  the paths it moved stayed stale until an operator ran revalidate all. The
+  filter can add to the list but not take from it; what it returns that is not
+  an option name is ignored
+  ([ADR 0044](docs/adr/0044-a-routing-setting-reports-a-revalidate-all.md)).
+
 ## 2.1.1
 
 Contract version **2**, unchanged: a routing setting reports the `all` change

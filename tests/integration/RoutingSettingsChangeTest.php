@@ -15,6 +15,7 @@
 namespace NextJsRevalidate\Tests;
 
 use NextJsRevalidate\Change;
+use NextJsRevalidate\RoutingSettings;
 
 class RoutingSettingsChangeTest extends PendingChangesTestCase {
 
@@ -27,6 +28,7 @@ class RoutingSettingsChangeTest extends PendingChangesTestCase {
 
 	public function tear_down() {
 		remove_all_filters( 'nextjs_revalidate_change' );
+		remove_all_filters( 'nextjs_revalidate_routing_setting_options' );
 		$this->reset_log();
 
 		parent::tear_down();
@@ -138,6 +140,123 @@ class RoutingSettingsChangeTest extends PendingChangesTestCase {
 		delete_option( $option );
 
 		$this->assertPendingChanges( [ Change::all() ], "Deleting $option did not report a revalidate all." );
+	}
+
+	// A site's own, through the filter
+	// ====
+
+	/**
+	 * Names `woocommerce_permalinks`, an option a plugin stores that moves
+	 * paths as `permalink_structure` does.
+	 */
+	private function name_a_sites_routing_setting() {
+		add_filter( 'nextjs_revalidate_routing_setting_options', function ( $options ) {
+			$options[] = 'woocommerce_permalinks';
+			return $options;
+		} );
+	}
+
+	public function test_updating_a_sites_routing_setting_reports_a_revalidate_all() {
+		$this->name_a_sites_routing_setting();
+		update_option( 'woocommerce_permalinks', [ 'product_base' => 'product' ] );
+		$this->reset_pending_changes();
+
+		update_option( 'woocommerce_permalinks', [ 'product_base' => 'shop' ] );
+
+		$this->assertPendingChanges( [ Change::all() ] );
+	}
+
+	public function test_adding_a_sites_routing_setting_reports_a_revalidate_all() {
+		$this->name_a_sites_routing_setting();
+		delete_option( 'woocommerce_permalinks' );
+		$this->reset_pending_changes();
+
+		add_option( 'woocommerce_permalinks', [ 'product_base' => 'shop' ] );
+
+		$this->assertPendingChanges( [ Change::all() ] );
+	}
+
+	public function test_deleting_a_sites_routing_setting_reports_a_revalidate_all() {
+		$this->name_a_sites_routing_setting();
+		update_option( 'woocommerce_permalinks', [ 'product_base' => 'shop' ] );
+		$this->reset_pending_changes();
+
+		delete_option( 'woocommerce_permalinks' );
+
+		$this->assertPendingChanges( [ Change::all() ] );
+	}
+
+	public function test_updating_a_sites_routing_setting_to_the_value_it_holds_reports_nothing() {
+		$this->name_a_sites_routing_setting();
+		update_option( 'woocommerce_permalinks', [ 'product_base' => 'shop' ] );
+		$this->reset_pending_changes();
+
+		update_option( 'woocommerce_permalinks', [ 'product_base' => 'shop' ] );
+
+		$this->assertNoPendingChanges();
+	}
+
+	public function test_a_sites_routing_setting_saved_with_one_of_wordpresss_is_one_revalidate_all() {
+		$this->name_a_sites_routing_setting();
+
+		update_option( 'woocommerce_permalinks', [ 'product_base' => 'shop' ] );
+		update_option( 'permalink_structure', '/%year%/%postname%/' );
+
+		$this->assertPendingChanges( [ Change::all() ] );
+	}
+
+	public function test_an_option_the_filter_does_not_return_reports_nothing() {
+		$this->name_a_sites_routing_setting();
+
+		update_option( 'njr_footer_text', 'Not a routing setting' );
+
+		$this->assertNoPendingChanges();
+	}
+
+	/**
+	 * The filter can add to the list, not take from it: a front-end that must
+	 * not rebuild on one of WordPress's drops the change instead.
+	 */
+	public function test_the_filter_cannot_remove_one_of_wordpresss_own() {
+		add_filter( 'nextjs_revalidate_routing_setting_options', function ( $options ) {
+			return array_diff( $options, [ 'posts_per_page' ] );
+		} );
+
+		update_option( 'posts_per_page', 3 );
+
+		$this->assertPendingChanges( [ Change::all() ] );
+	}
+
+	/**
+	 * A callback that returns no list must not fatal every option write on
+	 * the site, nor stop WordPress's own from reporting.
+	 */
+	public function test_a_filter_that_returns_no_list_leaves_wordpresss_own() {
+		add_filter( 'nextjs_revalidate_routing_setting_options', '__return_null' );
+
+		update_option( 'posts_per_page', 3 );
+		update_option( 'njr_footer_text', 'Not a routing setting' );
+
+		$this->assertPendingChanges( [ Change::all() ] );
+	}
+
+	/**
+	 * Entries that are not option names are dropped, and a name given twice,
+	 * or one WordPress already owns, is on the list once.
+	 */
+	public function test_a_filter_that_returns_other_values_and_duplicates_is_cleaned_up() {
+		add_filter( 'nextjs_revalidate_routing_setting_options', function ( $options ) {
+			return array_merge( $options, [ 'woocommerce_permalinks', 42, null, [ 'nested' ], '', 'woocommerce_permalinks', 'permalink_structure' ] );
+		} );
+
+		$this->assertSame(
+			array_merge( RoutingSettings::OPTIONS, [ 'woocommerce_permalinks' ] ),
+			RoutingSettings::options()
+		);
+
+		update_option( 'woocommerce_permalinks', [ 'product_base' => 'shop' ] );
+
+		$this->assertPendingChanges( [ Change::all() ] );
 	}
 
 	// What is not a routing setting

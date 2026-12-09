@@ -172,6 +172,15 @@ add_filter( 'nextjs_revalidate_log_max_size', function( $bytes ) {
 
 == Changelog ==
 
+= Unreleased =
+
+* Added: the `nextjs_revalidate_routing_setting_options` filter names a site's
+  own routing settings — an option a plugin or theme stores that moves paths,
+  such as WooCommerce's `woocommerce_permalinks`. Changing one reports a
+  revalidate all of the whole site, as WordPress's own routing settings do;
+  until now the paths it moved stayed stale until an operator ran revalidate
+  all.
+
 = 2.1.1 =
 
 * Fixed: changing a routing setting — the permalink structure, the category or
