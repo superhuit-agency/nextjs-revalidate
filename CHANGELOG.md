@@ -8,6 +8,16 @@ site has to do about it. Releases before 2.0.0 are listed in the changelog of
 
 Contract version **2**, unchanged.
 
+- **Added:** a **regex redirect** in Redirection reports
+  `{ "subject": "redirects" }` when it is created, edited or deleted while
+  enabled, and when it is enabled or disabled, so the front-end can expire its
+  redirect lookups and cached 404s
+  ([ADR 0014](docs/adr/0014-redirect-changes-revalidate-the-source-path.md),
+  #207).
+- **Act on it:** a site that declines every redirect with
+  `nextjs_revalidate_should_revalidate_redirect` now receives this change, as
+  that filter is not asked about it. To drop it, return `false` from
+  `nextjs_revalidate_change` when `$change['subject']` is `redirects`.
 - **Added:** **extra headers**, a per-site list of names and values sent with
   every request to the front-end, probes and followed redirects included, so a
   front-end behind Vercel Deployment Protection, Cloudflare Access or a proxy can

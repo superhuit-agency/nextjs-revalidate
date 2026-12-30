@@ -290,7 +290,8 @@ _Avoid_: Redirection, which is the plugin the rule belongs to; and reserve
 **Revalidatable redirect**:
 A redirect the front-end could resolve for a single path: its source is a literal
 path rather than a regex, and it is enabled. A redirect that is not revalidatable
-produces no revalidation at all; it was never a candidate.
+reports no source path; it was never a candidate. An enabled **regex redirect**
+is reported another way.
 
 The site has the last word here too, but downward only: a filter is applied after
 those axes, over the source path a change would report, and can decline any of
@@ -301,6 +302,12 @@ event that reports a source path asks it, and an update that changes the source
 asks about the old path and the new one separately.
 _Avoid_: Valid redirect — a regex redirect is perfectly valid, just not a single
 path.
+
+**Regex redirect**:
+A **redirect** whose source is a regular expression, so the paths it covers cannot
+be named. A change to one is reported as "redirects changed", with no path, and is
+never escalated to a **revalidate all** (ADR 0014, amended).
+_Avoid_: Wildcard redirect, pattern redirect.
 
 ### Settings
 

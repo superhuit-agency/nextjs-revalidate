@@ -94,6 +94,11 @@ export interface RedirectChange {
 	uri: Uri;
 }
 
+/** Redirects changed, and the paths cannot be named: a regex redirect. */
+export interface RedirectsChange {
+	subject: "redirects";
+}
+
 /** A path somebody named, without saying what is held there. */
 export interface PathChange {
 	subject: "path";
@@ -151,6 +156,7 @@ export type Change =
 	| PostChange
 	| TermChange
 	| RedirectChange
+	| RedirectsChange
 	| PathChange
 	| MenuChange
 	| TemplatesChange
@@ -228,8 +234,10 @@ export function tagsFor(change: Change): string[] {
 		case "term":
 			return termTags(change);
 
-		// The redirect is resolved with the URI it redirects from.
+		// A redirect is resolved with the URI it redirects from. A regex one
+		// names no URI, and `uris` covers them all.
 		case "redirect":
+		case "redirects":
 			return ["uris"];
 
 		// Somebody named a path. What this app holds for it is reached through

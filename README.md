@@ -145,13 +145,14 @@ with its own secret.
 
 ### The subjects
 
-Every change has a `subject`, and that subject's fields. There are eight:
+Every change has a `subject`, and that subject's fields:
 
 | Subject | Fields | Sent for |
 | --- | --- | --- |
 | `post` | `id`, `type`, `before`, `after` | a post saved, published, unpublished, trashed or deleted; a post's terms written with no save — see [term membership](#term-membership); a post whose page another post's save moved — see [dependent posts](#dependent-posts); a post reordered or reparented by Nested Pages or Simple Custom Post Order; the **Revalidate** row action, bulk action and admin bar entry; `nextjs_revalidate_post()` |
 | `term` | `id`, `taxonomy`, `before`, `after` | a term of a **revalidatable taxonomy** created, edited or deleted; a term whose archive another term's edit or delete moved — see [dependent terms](#dependent-terms); the default term a delete moved posts into |
 | `redirect` | `uri` | a redirect created, edited, deleted, enabled or disabled in Redirection — one change per affected source path |
+| `redirects` | none | a **regex redirect** created, edited or deleted while enabled, enabled or disabled in Redirection — redirects changed, and no path can be named — see [Redirection](#redirection) |
 | `path` | `uri` | `nextjs_revalidate_path()`, the inbound REST routes, a due scheduled purge, the probe |
 | `menu` | `id`, `locations` | a classic menu saved; a block menu (`wp_navigation`) saved, trashed, restored or deleted |
 | `templates` | none | an FSE template or template part saved or deleted, a theme switched |
@@ -165,6 +166,7 @@ Every change has a `subject`, and that subject's fields. There are eight:
     { "subject": "post", "id": 42, "type": "post", "before": { "uri": "/hello/", "terms": [ { "id": 7, "taxonomy": "category", "slug": "video" } ] }, "after": { "uri": "/hello-world/", "terms": [ { "id": 9, "taxonomy": "category", "slug": "podcast" } ] } },
     { "subject": "term", "id": 7, "taxonomy": "category", "before": { "slug": "video", "uri": "/category/video/" }, "after": { "slug": "videos", "uri": "/category/videos/" } },
     { "subject": "redirect", "uri": "/old-path/" },
+    { "subject": "redirects" },
     { "subject": "path", "uri": "/feeds/events/" },
     { "subject": "menu", "id": 7, "locations": [ "primary" ] },
     { "subject": "templates" },
@@ -277,7 +279,7 @@ onto an example tag scheme and expires each tag with `revalidateTag( tag, 'max' 
 | --- | --- |
 | `post` | `node:{id}`, `type:{type}`, and `term:{id}` for every term on either side; and `uris` when `before.uri` and `after.uri` differ — a publish, an unpublish, a trash, a delete or a slug change |
 | `term` | `term:{id}`; and `uris` when `before.uri` and `after.uri` differ — a creation, a delete, a slug change or a move |
-| `redirect`, `path` | `uris` |
+| `redirect`, `redirects`, `path` | `uris` |
 | `menu` | `menu:{id}`, whatever its locations |
 | `templates` | `templates` |
 | `settings` | `settings` |
@@ -851,17 +853,19 @@ path answering as it did before until its cache entry expires. With Redirection
 active, this plugin reports a **redirect** change for the source path whenever a
 redirect changes — `{ "subject": "redirect", "uri": "/old-path/" }` — so the
 redirect starts, or stops, working as soon as the front-end has been told, once
-the request that saved it has answered.
+the request that saved it has answered. A redirect whose source is a regular
+expression reports `{ "subject": "redirects" }` instead — see
+[regex redirects](#regex-redirects).
 
 **Supported, never required.** With Redirection absent, nothing here registers
 and the plugin behaves exactly as it did before; installing it, or removing it
 again later, changes nothing about how posts are revalidated. There is no setting
-to switch the integration on: a redirect change reports exactly one path, so
-there is nothing to gate.
+to switch the integration on: what it reports is at most one path, or that
+redirects changed, so there is nothing to gate.
 
 #### What revalidates, and when
 
-| A redirect is | and the plugin reports a redirect change for |
+| A redirect with a literal source is | and the plugin reports a redirect change for |
 | --- | --- |
 | created | its source path |
 | edited | its new source path — and the source it had before the edit, see below |
@@ -879,25 +883,33 @@ its own cache entry expires. See
 
 #### Which redirects are candidates
 
-Only a **revalidatable redirect** produces a revalidation: one the front-end
-could resolve for a single path, which means its source is a literal path rather
-than a regular expression, and it is enabled. A redirect that is not
-revalidatable produces no revalidation at all — it is not refused, it was never a
-candidate. Disabling one is the single event that does not ask whether it is
-enabled: by the time the plugin hears about it the redirect is already stored as
-disabled, and that it stopped being enabled is exactly the change the front-end
-has not heard about yet.
+Only an enabled redirect is reported. A disabled one resolves to nothing, so
+creating, editing or deleting it reports nothing. Disabling one is the single
+event that does not ask whether it is enabled: by the time the plugin hears
+about it the redirect is already stored as disabled, and that it stopped being
+enabled is exactly the change the front-end has not heard about yet.
 
-**A redirect whose source is a regular expression is skipped entirely.** It
-matches an unbounded set of paths, so there is no single path to rebuild, and
-nothing is reported for it — the front-end simply keeps serving the page it
-already holds, with nothing on screen to say why. The skip is recorded in the
-plugin's log file and nowhere else, and only while logging is switched on; with
-logging off, a regex redirect is silent. The line it writes, and the other
-reasons a redirect gets one, are below. It deliberately does not escalate to a
-**revalidate all**: the regex box is a per-rule checkbox an editor can tick
-casually, and turning one tick into a site-wide rebuild is worse than the
-staleness it would cure.
+A source path is reported for a **revalidatable redirect**: one the front-end
+could resolve for a single path, which means its source is a literal path rather
+than a regular expression, and it is enabled.
+
+#### Regex redirects
+
+A redirect whose source is a regular expression matches an unbounded set of
+paths, so none can be named. It reports `{ "subject": "redirects" }`, with no
+other field: redirects changed. The front-end expires whatever it cached from a
+redirect lookup, "no redirect" answers and cached 404s included. It is sent when
+a regex redirect is created, edited or deleted while enabled, and when one is
+enabled or disabled. Any number of them in one request is one change. It never
+escalates to a **revalidate all**.
+
+When an edit hands over the redirect's previous state, each side is reported by
+its own rule: a literal source edited into a regular expression reports the old
+path and `redirects`, and the reverse reports `redirects` and the new path.
+**One gap:** Redirection 5.9.0 and later hand over only the redirect's id, so
+only the redirect as it now is gets reported. A regex source edited into a
+literal one then reports the new path alone, and what the regular expression
+redirected stays cached until it expires or an operator runs **revalidate all**.
 
 Source paths are reduced to their path component, dropping any query string or
 domain the source was stored with, and given the site's trailing slash
@@ -925,18 +937,17 @@ Every one of them is a single line of the same shape, so the whole set is one
 grep away:
 
 ```
-[2026-04-28 11:04:07]	[INFO]	[Redirection.php] ↪️ Redirect #12 not revalidated (source: ^/blog/(.*)) — its source is a regular expression, which names no single path
+[2026-04-28 11:04:07]	[INFO]	[Redirection.php] ↪️ Redirect #12 not revalidated (source: ^/blog/(.*)) — it is disabled, so the front-end resolves nothing for it
 ```
 
-What follows the dash is the reason, and there are five of them:
+What follows the dash is the reason, and there are four of them:
 
 | How the line ends | What happened |
 | --- | --- |
-| `its source is a regular expression, which names no single path` | The redirect was never a candidate, as above. |
 | `it is disabled, so the front-end resolves nothing for it` | The redirect was created, edited, deleted or enabled while stored as disabled, so what the front-end holds for its source is already the right answer. Disabling one is the exception, and does revalidate. |
 | `it names no path of this site to rebuild` | The source names no path to rebuild — it is empty, it is not a URL this plugin can read a path out of, or it is the bare site root. |
 | `a filter declined the revalidation of …` | [`nextjs_revalidate_should_revalidate_redirect`](#nextjs_revalidate_should_revalidate_redirect) returned `false` for that path. |
-| `⛔ Refused a redirect change — site not configured` | The path was a candidate and its change was **refused**: the revalidate domain or the secret is missing. Nothing was accepted, and nothing will be until the site is configured. Written by the pending changes rather than by this integration, so it does not start `↪️ Redirect #…`. |
+| `⛔ Refused a redirect change — site not configured` | The path was a candidate and its change was **refused** (`a redirects change` for a regex redirect): the revalidate domain or the secret is missing. Nothing was accepted, and nothing will be until the site is configured. Written by the pending changes rather than by this integration, so it does not start `↪️ Redirect #…`. |
 
 A redirect that *is* revalidated writes no line of its own here — its change
 simply joins the request's pending changes. The line arrives when they are
@@ -953,8 +964,8 @@ plugin three hundred times — and so does an import, which creates its redirect
 through the same code path a hand-typed one goes through. What the front-end is
 told is **one redirect change per distinct source path**: redirects sharing a
 source cost a single change, because two identical changes in one request merge
-into one. Nothing is capped, collapsed above a threshold, or escalated to a
-revalidate all.
+into one. Regex redirects add one `redirects` change between them. Nothing is
+capped, collapsed above a threshold, or escalated to a revalidate all.
 
 The changes are delivered when the request that made them ends — in one request
 to the front-end, or in several of about a hundred changes each when a long
@@ -966,6 +977,14 @@ A site whose front-end resolves redirects some other way can decline any of thes
 revalidations with the
 [`nextjs_revalidate_should_revalidate_redirect`](#nextjs_revalidate_should_revalidate_redirect)
 filter, without deactivating the plugin or losing the revalidation of its posts.
+That filter decides on a source path, so it is not asked about a regex redirect.
+Drop the `redirects` change with `nextjs_revalidate_change`:
+
+```php
+add_filter( 'nextjs_revalidate_change', function( $change ) {
+	return 'redirects' === $change['subject'] ? false : $change;
+} );
+```
 
 ### Yoast SEO
 
@@ -1100,9 +1119,9 @@ and the one that starts to it separately, and a site can decline either on its
 own.
 
 Unlike the post filter below it declines rather than admits. A redirect that is
-not revalidatable never reaches it — a regular expression source names no single
-path, so there is nothing to hand the filter, and returning `true` revalidates
-nothing.
+not revalidatable never reaches it, and returning `true` revalidates nothing. A
+[regex redirect](#regex-redirects) has no path to hand the filter: drop its
+`redirects` change with `nextjs_revalidate_change`.
 
 #### Usage
 ```php
