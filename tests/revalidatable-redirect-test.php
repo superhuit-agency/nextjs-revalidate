@@ -546,6 +546,16 @@ namespace {
 	}
 
 	/**
+	 * The change a regex redirect is reported as: redirects changed, and no
+	 * path can be named.
+	 *
+	 * @return array
+	 */
+	function njr_test_redirects_change() {
+		return [ 'subject' => 'redirects' ];
+	}
+
+	/**
 	 * @param string $description What is being asserted.
 	 * @param array  $expected    The source paths the filter is expected to
 	 *                            have been handed, in order.
@@ -598,11 +608,15 @@ namespace {
 		njr_test_reported( "$description reports nothing", [] );
 	}
 
-	// A regular expression source matches an unbounded set of paths, so there is
-	// no single path to rebuild — and never a revalidate all.
+	// A regular expression source matches an unbounded set of paths, so none of
+	// them can be named: what is reported is that redirects changed, with no
+	// field at all — and never a revalidate all.
 	njr_test_redirect_created( [ 'url' => '/blog/(.*)', 'regex' => true ] );
-	njr_test_reported( 'a regular expression source reports nothing', [] );
-	njr_test_logged( 'a regular expression source is logged', '/blog/(.*)' );
+	njr_test_reported( 'creating a regex redirect reports that redirects changed', [ njr_test_redirects_change() ] );
+
+	njr_test_redirect_created( [ 'url' => '/blog/(.*)', 'regex' => true, 'enabled' => false ] );
+	njr_test_reported( 'a regex redirect created disabled reports nothing', [] );
+	njr_test_logged( 'the disabled regex redirect is logged, with why', '(source: /blog/(.*)) — it is disabled' );
 
 	// Redirection's post slug monitor creates its trashed-post redirects
 	// disabled, which makes this an everyday case rather than a hypothetical.
@@ -694,19 +708,23 @@ namespace {
 		[ 'url' => '/a-literal-source/(.*)', 'regex' => true ]
 	);
 	njr_test_reported(
-		'a source edited into a regular expression reports the old path only',
-		[ njr_test_change( '/a-literal-source/' ) ]
+		'a source edited into a regular expression reports the old path and that redirects changed',
+		[ njr_test_change( '/a-literal-source/' ), njr_test_redirects_change() ]
 	);
-	njr_test_logged( 'the regular expression an edit produced is logged', '/a-literal-source/(.*)' );
 
 	njr_test_redirect_edited(
 		[ 'url' => '/blog/(.*)', 'regex' => true ],
 		[ 'url' => '/blog-home' ]
 	);
 	njr_test_reported(
-		'a regular expression source edited into a literal path reports the new path only',
-		[ njr_test_change( '/blog-home/' ) ]
+		'a regex source edited into a literal path reports that redirects changed and the new path',
+		[ njr_test_redirects_change(), njr_test_change( '/blog-home/' ) ]
 	);
+
+	// With only the id handed over — Redirection 5.9.0 and later — the previous
+	// state is unknown, so only the redirect as it now is gets reported.
+	njr_test_redirect_created( [ 'id' => 42, 'url' => '/was-a-regex' ] );
+	njr_test_reported( 'an update handing over only the id reports the current state alone', [ njr_test_change( '/was-a-regex/' ) ] );
 
 	// A disabled redirect resolves to nothing on either side of the edit, so
 	// the answers the front-end holds for both paths are already right.
@@ -780,13 +798,15 @@ namespace {
 		[ njr_test_change( '/deleted/' ) ]
 	);
 
-	// The same two non-candidates as on the way in, asked again on the way out:
-	// a regular expression source names no single path however the redirect
-	// leaves, and a disabled one was resolving to nothing already, so deleting
-	// it changes nothing the front-end holds.
+	// The same rules as on the way in, asked again on the way out: a regex
+	// redirect still names no path, and a disabled one was resolving to nothing
+	// already, so deleting it changes nothing the front-end holds.
 	njr_test_redirect_deleted( [ 'url' => '/blog/(.*)', 'regex' => true ] );
-	njr_test_reported( 'deleting a redirect with a regular expression source reports nothing', [] );
-	njr_test_logged( 'the deleted regular expression source is logged', '/blog/(.*)' );
+	njr_test_reported( 'deleting a regex redirect reports that redirects changed', [ njr_test_redirects_change() ] );
+
+	njr_test_redirect_deleted( [ 'url' => '/blog/(.*)', 'regex' => true, 'enabled' => false ] );
+	njr_test_reported( 'deleting a disabled regex redirect reports nothing', [] );
+	njr_test_logged( 'the deleted disabled regex redirect is logged, with why', '(source: /blog/(.*)) — it is disabled' );
 
 	njr_test_redirect_deleted( [ 'url' => '/never-resolved', 'enabled' => false ] );
 	njr_test_reported( 'deleting a redirect that was already disabled reports nothing', [] );
@@ -811,12 +831,12 @@ namespace {
 		[ njr_test_change( '/switched-on/' ) ]
 	);
 
-	// The source has the same say whichever way the switch went.
+	// The switch says the same of a regex redirect, whichever way it went.
 	njr_test_redirect_disabled( [ 'url' => '/blog/(.*)', 'regex' => true ] );
-	njr_test_reported( 'disabling a redirect with a regular expression source reports nothing', [] );
+	njr_test_reported( 'disabling a regex redirect reports that redirects changed', [ njr_test_redirects_change() ] );
 
 	njr_test_redirect_enabled( [ 'url' => '/blog/(.*)', 'regex' => true ] );
-	njr_test_reported( 'enabling a redirect with a regular expression source reports nothing', [] );
+	njr_test_reported( 'enabling a regex redirect reports that redirects changed', [ njr_test_redirects_change() ] );
 
 	// An id nothing answers to. Redirection hands back false, and false is not
 	// a redirect — reachable in ordinary use, since two operators bulk-deleting
@@ -959,8 +979,13 @@ namespace {
 	njr_test_watching_filter( true );
 
 	njr_test_redirect_created( [ 'url' => '/blog/(.*)', 'regex' => true ] );
-	njr_test_reported( 'a filter returning true does not resurrect a regular expression source', [] );
-	njr_test_filter_saw( 'a regular expression source is never put to the filter', [] );
+	njr_test_filter_saw( 'a regex redirect is never put to the filter', [] );
+
+	njr_test_declining_filter( [ '/blog/(.*)/' ] );
+	njr_test_redirect_created( [ 'url' => '/blog/(.*)', 'regex' => true ] );
+	njr_test_reported( 'the redirect filter cannot decline a regex redirect', [ njr_test_redirects_change() ] );
+
+	njr_test_watching_filter( true );
 
 	njr_test_redirect_created( [ 'url' => '/a-trashed-page', 'enabled' => false ] );
 	njr_test_reported( 'a filter returning true does not resurrect a disabled redirect', [] );

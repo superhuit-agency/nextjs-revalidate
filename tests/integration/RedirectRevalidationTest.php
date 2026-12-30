@@ -98,21 +98,98 @@ class RedirectRevalidationTest extends PendingChangesTestCase {
 	}
 
 	/**
-	 * A regular expression source matches an unbounded set of paths, so there
-	 * is no single path to rebuild — and never a revalidate all.
+	 * A regular expression source matches an unbounded set of paths, so none
+	 * can be named: the change says redirects changed, and nothing else — never
+	 * a revalidate all.
 	 */
-	public function test_a_regular_expression_source_revalidates_nothing_and_is_logged() {
+	public function test_creating_a_regex_redirect_reports_that_redirects_changed() {
+		$this->configure_site();
+
+		$this->create_redirect( [ 'url' => '/blog/(.*)', 'regex' => 1 ] );
+
+		$this->assertPendingChanges( [ [ 'subject' => 'redirects' ] ] );
+	}
+
+	public function test_a_regex_redirect_created_disabled_reports_nothing_and_is_logged() {
 		$this->configure_site();
 		$this->enable_logs();
+
+		$this->create_redirect( [ 'url' => '/blog/(.*)', 'regex' => 1, 'status' => 'disabled' ] );
+
+		$this->assertNoPendingChanges();
+		$this->assertStringContainsString( '(source: /blog/(.*)) — it is disabled', $this->log() );
+	}
+
+	public function test_editing_a_regex_redirect_reports_that_redirects_changed() {
+		$redirect = $this->arrange_redirect( [ 'url' => '/blog/(.*)', 'regex' => 1 ] );
+
+		$this->configure_site();
+		$redirect->update( $this->redirect_details( [
+			'url'         => '/blog/(.*)',
+			'regex'       => 1,
+			'action_data' => [ 'url' => '/the-new-destination/' ],
+		] ) );
+
+		$this->assertPendingChanges( [ Change::redirects() ] );
+	}
+
+	public function test_disabling_and_enabling_a_regex_redirect_report_that_redirects_changed() {
+		$switched_off = $this->arrange_redirect( [ 'url' => '/off/(.*)', 'regex' => 1 ] );
+		$switched_on  = $this->arrange_redirect( [ 'url' => '/on/(.*)', 'regex' => 1, 'status' => 'disabled' ] );
+
+		$this->configure_site();
+		$switched_off->disable();
+
+		$this->assertPendingChanges( [ Change::redirects() ] );
+
+		$this->reset_pending_changes();
+		$switched_on->enable();
+
+		$this->assertPendingChanges( [ Change::redirects() ] );
+	}
+
+	/**
+	 * Any number of regex redirects in one request is one change, beside one per
+	 * distinct literal path, and the delivery's log line names it.
+	 */
+	public function test_a_bulk_operation_over_regex_redirects_costs_one_redirects_change() {
+		$redirects = [];
+		foreach ( [ [ '/a/(.*)', 1 ], [ '/campaign', 0 ], [ '/b/(.*)', 1 ], [ '/campaign', 0 ], [ '/c/(.*)', 1 ] ] as [ $url, $regex ] ) {
+			$redirects[] = $this->arrange_redirect( [ 'url' => $url, 'regex' => $regex ] );
+		}
+
+		$this->configure_site();
+		$this->enable_logs();
+		foreach ( $redirects as $redirect ) {
+			$redirect->delete();
+		}
+
+		$this->assertPendingChanges( [ Change::redirects(), Change::redirect( '/campaign/' ) ] );
+
+		add_filter(
+			'pre_http_request',
+			function () {
+				return [ 'headers' => [], 'body' => '', 'response' => [ 'code' => 204, 'message' => 'No Content' ], 'cookies' => [] ];
+			}
+		);
+		$this->pending_changes()->deliver();
+
+		$this->assertStringContainsString( '2 changes (redirects, redirect)', $this->log() );
+	}
+
+	public function test_the_change_filter_can_drop_a_regex_redirect_change() {
+		$this->configure_site();
+
+		add_filter(
+			'nextjs_revalidate_change',
+			function ( $change ) {
+				return 'redirects' === $change['subject'] ? false : $change;
+			}
+		);
 
 		$this->create_redirect( [ 'url' => '/blog/(.*)', 'regex' => 1 ] );
 
 		$this->assertNoPendingChanges();
-		$this->assertStringContainsString(
-			'/blog/(.*)',
-			$this->log(),
-			'A skipped redirect is the log\'s to answer for: nothing else records it.'
-		);
 	}
 
 	/**
@@ -165,17 +242,16 @@ class RedirectRevalidationTest extends PendingChangesTestCase {
 	}
 
 	/**
-	 * The same two non-candidates as on the way in, asked again on the way out.
-	 * A regular expression source names no single path however the redirect
-	 * leaves.
+	 * The same rules as on the way in, asked again on the way out: a regex
+	 * redirect names no path however it leaves.
 	 */
-	public function test_deleting_a_redirect_with_a_regular_expression_source_revalidates_nothing() {
+	public function test_deleting_a_regex_redirect_reports_that_redirects_changed() {
 		$redirect = $this->arrange_redirect( [ 'url' => '/blog/(.*)', 'regex' => 1 ] );
 
 		$this->configure_site();
 		$redirect->delete();
 
-		$this->assertNoPendingChanges();
+		$this->assertPendingChanges( [ Change::redirects() ] );
 	}
 
 	/**
@@ -267,12 +343,11 @@ class RedirectRevalidationTest extends PendingChangesTestCase {
 	}
 
 	/**
-	 * The two sides of an edit are put to the revalidatable redirect rules
-	 * independently, so a source edited into a regular expression frees the
-	 * path it stopped redirecting from even though the redirect it now is
-	 * names no single path at all.
+	 * The two sides of an edit are put to the rules independently, so a source
+	 * edited into a regular expression frees the path it stopped redirecting
+	 * from, and says that redirects changed for the paths that cannot be named.
 	 */
-	public function test_a_source_edited_into_a_regular_expression_revalidates_the_old_path_only() {
+	public function test_a_source_edited_into_a_regular_expression_reports_both_sides() {
 		$this->configure_site();
 
 		$this->redirect_edited(
@@ -280,14 +355,14 @@ class RedirectRevalidationTest extends PendingChangesTestCase {
 			$this->redirect_row( [ 'url' => '/a-literal-source/(.*)', 'regex' => 1 ] )
 		);
 
-		$this->assertReportsRedirects( [ '/a-literal-source/' ] );
+		$this->assertPendingChanges( [ Change::redirect( '/a-literal-source/' ), Change::redirects() ] );
 	}
 
 	/**
-	 * And the other way round: there was no single path to free, and there is
+	 * And the other way round: there is no single path to free, and there is
 	 * one to start redirecting.
 	 */
-	public function test_a_regular_expression_source_edited_into_a_literal_path_revalidates_the_new_path_only() {
+	public function test_a_regular_expression_source_edited_into_a_literal_path_reports_both_sides() {
 		$this->configure_site();
 
 		$this->redirect_edited(
@@ -295,7 +370,7 @@ class RedirectRevalidationTest extends PendingChangesTestCase {
 			$this->redirect_row( [ 'url' => '/blog-home' ] )
 		);
 
-		$this->assertReportsRedirects( [ '/blog-home/' ] );
+		$this->assertPendingChanges( [ Change::redirects(), Change::redirect( '/blog-home/' ) ] );
 	}
 
 	/**

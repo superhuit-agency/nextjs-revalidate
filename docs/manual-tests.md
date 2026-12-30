@@ -181,9 +181,10 @@ each revalidation below is a line like
       passing the previous state again.
 - [ ] **Disable it, enable it, then delete it.** Expect a redirect change for
       its source each time, one v2 request per action.
-- [ ] **Add a regex redirect** (tick "Regex", source `^/blog/(.*)`). Expect **no**
-      request in the console, and a log line saying it was skipped because
-      "its source is a regular expression, which names no single path".
+- [ ] **Add a regex redirect** (tick "Regex", source `^/blog/(.*)`), then
+      disable it and delete it. Expect `{"subject":"redirects"}` in the console
+      for the add and for the disable, and **no** request for the delete, only a
+      log line saying "it is disabled, so the front-end resolves nothing for it".
 
 ## 7. Deactivation
 

@@ -31,7 +31,7 @@ Content-Type: application/json
 A site that sends `Authorization` as an extra header — basic auth is one — sends
 it in place of the `Bearer` one, and the secret in `X-Nextjs-Revalidate-Secret`.
 
-The subjects are `post`, `redirect`, `path`, `menu`, `templates` and `all`. Any
+The subjects are `post`, `redirect`, `redirects`, `path`, `menu`, `templates` and `all`. Any
 2xx answer is a success. The full contract — every field, when it is `null`, the
 two rules that let it grow, and a reference Next.js route in TypeScript — is in
 the plugin's README on GitHub:
@@ -74,7 +74,8 @@ redirects *from*, so a redirect change leaves that path answering as it did
 before until its cache entry expires. With the
 [Redirection](https://wordpress.org/plugins/redirection/) plugin active, this
 plugin reports a `redirect` change for the redirect's source path whenever a
-redirect changes. The changes that trigger one:
+redirect changes. A regex redirect reports `redirects` instead, see below. The
+changes that trigger a report:
 
 1. A redirect is created.
 2. A redirect is edited.
@@ -92,24 +93,22 @@ redirect's previous state. Redirection 5.9.0 and later pass the redirect's id
 instead, where only the new source path is revalidated and the old one keeps
 redirecting until its own cache entry expires.
 
-Only a **revalidatable redirect** is revalidated — one the front-end could
-resolve for a single path, which means its source is a literal path rather than
-a regular expression, and it is enabled. One that is not revalidatable produces
-no revalidation at all: it is not refused, it was never a candidate. Disabling
-one is the single exception that does not ask whether it is enabled, because
-that it stopped being enabled is itself the change the front-end has not heard
-about yet.
+Only an enabled redirect is reported. Disabling one is the single exception that
+does not ask whether it is enabled, because that it stopped being enabled is
+itself the change the front-end has not heard about yet.
 
-**A redirect whose source is a regular expression is skipped entirely.** It
-matches an unbounded set of paths, so there is no single path to rebuild and
-nothing is reported for it: the front-end keeps serving the page it already
-holds, with nothing on screen to say why. The skip is recorded in the plugin's
-log file and nowhere else, and only while **Enable logs** is switched on under
-the **Debug** tab of *Settings → Next.js Revalidate* — the file's path is shown
-beneath that switch.
+**A redirect whose source is a regular expression reports
+`{ "subject": "redirects" }`.** It matches an unbounded set of paths, so none can
+be named: the change says only that redirects changed, and the front-end expires
+what it cached from redirect lookups, cached 404s included. Any number of them in
+one request is one change, and it never escalates to a revalidate all. One gap:
+on Redirection 5.9.0 and later, a regex source edited into a literal one reports
+the new path only.
 
-Other reasons a redirect change reports nothing, each recorded in that same log
-file and nowhere else:
+Reasons a redirect reports nothing, each recorded in the plugin's log file and
+nowhere else, and only while **Enable logs** is switched on under the **Debug**
+tab of *Settings → Next.js Revalidate* — the file's path is shown beneath that
+switch:
 
 1. The redirect is disabled. Creating, editing, deleting or enabling one that is
    stored as disabled changes nothing the front-end resolves for its source;
@@ -124,7 +123,7 @@ file and nowhere else:
 Each of them is one line of the same shape, so the whole set is one grep away:
 
 ```
-[2026-04-28 11:04:07]	[INFO]	[Redirection.php] ↪️ Redirect #12 not revalidated (source: ^/blog/(.*)) — its source is a regular expression, which names no single path
+[2026-04-28 11:04:07]	[INFO]	[Redirection.php] ↪️ Redirect #12 not revalidated (source: ^/blog/(.*)) — it is disabled, so the front-end resolves nothing for it
 ```
 
 A redirect that *is* revalidated writes no line at that point. Its change is
@@ -134,7 +133,8 @@ failed — comes from that delivery.
 A bulk operation — deleting, enabling or disabling many redirects at once, or an
 import creating them — reaches this plugin once per redirect, and reports one
 change per **distinct** source path: redirects sharing a source cost a single
-change. Nothing is capped. The changes are sent when the request that made them
+change. Regex redirects add one `redirects` change between them. Nothing is
+capped. The changes are sent when the request that made them
 ends — in one request to the front-end, or in several of up to 100 changes each
 when a long request, such as an import, produces more.
 
@@ -147,7 +147,8 @@ the path alone — the escape hatch for a site whose front-end resolves redirect
 some other way, from build-time configuration, from middleware, or from anywhere
 a per-path revalidation does not reach. A site can decline a redirect
 revalidation this way without deactivating the plugin or losing the revalidation
-of its posts.
+of its posts. It is not asked about a regex redirect, which has no path: drop
+its `redirects` change with `nextjs_revalidate_change`.
 
 ```php
 add_filter( 'nextjs_revalidate_should_revalidate_redirect', function( $should_revalidate, $path, $redirect ) {
@@ -185,6 +186,13 @@ add_filter( 'nextjs_revalidate_log_max_size', function( $bytes ) {
 
 = Unreleased =
 
+* Added: a regex redirect in Redirection reports `{ "subject": "redirects" }`
+  when it is created, edited or deleted while enabled, and when it is enabled or
+  disabled, so the front-end can expire its redirect lookups and cached 404s.
+* Act on it: a site that declines every redirect with
+  `nextjs_revalidate_should_revalidate_redirect` now receives this change, as
+  that filter is not asked about it. To drop it, return `false` from
+  `nextjs_revalidate_change` when `$change['subject']` is `redirects`.
 * Added: extra headers, a list of names and values sent with every request to the
   front-end, encrypted in the database, so a front-end behind Vercel Deployment
   Protection, Cloudflare Access or a proxy can be revalidated without code.

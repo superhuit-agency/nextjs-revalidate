@@ -483,10 +483,13 @@ Redirection's own bulk screen.
       carrying four redirect changes once more: nothing is capped above a
       threshold and nothing escalates to a revalidate all. The count is
       bounded by the rules that existed.
-- [ ] **Add a regex redirect, source `^/bulk-regex/(.*)`, and bulk-delete it
-      alone.** Expect **no** request in the console, and a log line saying it
-      was skipped because "its source is a regular expression, which names no
-      single path".
+- [ ] **Add two regex redirects, `^/bulk-regex-a/(.*)` and
+      `^/bulk-regex-b/(.*)`, then select both → Bulk Actions → Disable → Apply.**
+      Expect one request carrying exactly one `{"subject":"redirects"}`, and
+      `✅ Revalidated 1 change (redirects)` in the log.
+- [ ] **Select both → Bulk Actions → Delete → Apply.** Expect **no** request in
+      the console, and two log lines saying "it is disabled, so the front-end
+      resolves nothing for it".
 
 ## N. Site settings and routing settings
 

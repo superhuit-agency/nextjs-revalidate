@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) or die( 'Cheatin&#8217; uh?' );
 
 /**
  * The Redirection integration: a redirect changes, its source path revalidates.
+ * A regex redirect names no path, so its change says only that redirects changed.
  *
  * A headless front-end resolves a redirect *inside* the cached page of the
  * source path — it asks WordPress "is there a redirect for this path?" while
@@ -107,9 +108,9 @@ class Redirection extends Base implements Hookable {
 	 */
 	public function on_redirect_updated( $previous = null, $redirect = null ) {
 
-		if ( $this->is_redirect( $previous ) ) $this->revalidate_source_of( $previous );
+		if ( $this->is_redirect( $previous ) ) $this->report_change_of( $previous );
 
-		$this->revalidate_source_of( $redirect );
+		$this->report_change_of( $redirect );
 	}
 
 	/**
@@ -120,7 +121,7 @@ class Redirection extends Base implements Hookable {
 	 * @return void
 	 */
 	public function on_redirect_deleted( $redirect = null ) {
-		$this->revalidate_source_of( $redirect );
+		$this->report_change_of( $redirect );
 	}
 
 	/**
@@ -131,7 +132,7 @@ class Redirection extends Base implements Hookable {
 	 * @return void
 	 */
 	public function on_redirect_enabled( $id = null ) {
-		$this->revalidate_source_of( $this->get_redirect( $id ) );
+		$this->report_change_of( $this->get_redirect( $id ) );
 	}
 
 	/**
@@ -140,45 +141,46 @@ class Redirection extends Base implements Hookable {
 	 * By the time this fires the redirect is already stored as disabled, so
 	 * asking whether it is enabled would answer "no" for every one of them —
 	 * that it stopped being enabled is precisely the change the front-end has
-	 * not heard about yet. Only the source is asked about here.
+	 * not heard about yet. So that question is not asked here.
 	 *
 	 * @param mixed $id The redirect's id.
 	 * @return void
 	 */
 	public function on_redirect_disabled( $id = null ) {
-		$this->revalidate_source_of( $this->get_redirect( $id ), false );
+		$this->report_change_of( $this->get_redirect( $id ), false );
 	}
 
 	/**
-	 * Report the redirect's source path as a redirect change.
+	 * Report what a redirect's change leaves stale: its source path, or, for a
+	 * regex redirect, that redirects changed.
 	 *
-	 * @param mixed $redirect        The redirect whose source path is stale.
+	 * @param mixed $redirect        The redirect that changed.
 	 * @param bool  $require_enabled Optional. Whether the redirect has to be
 	 *                               enabled to be a candidate. Default true.
 	 *
 	 * @return bool Whether a change was accepted into the pending changes.
 	 */
-	private function revalidate_source_of( $redirect, $require_enabled = true ) {
+	private function report_change_of( $redirect, $require_enabled = true ) {
 
 		if ( ! $this->is_redirect( $redirect ) ) return false;
 
 		$source = $redirect->get_url();
 		$id     = $redirect->get_id();
 
-		// A regular expression source matches an unbounded set of paths, so
-		// there is no single path to rebuild. It is not refused, it was never a
-		// candidate — and it never escalates to a revalidate all, which would
-		// turn a per rule checkbox into a site wide stampede.
-		if ( $redirect->is_regex() ) {
-			$this->log_skip( $id, $source, 'its source is a regular expression, which names no single path' );
-			return false;
-		}
-
 		// A disabled redirect resolves to nothing, so the answer the front-end
-		// holds for its source path is already the right one.
+		// holds is already the right one.
 		if ( $require_enabled && ! $redirect->is_enabled() ) {
 			$this->log_skip( $id, $source, 'it is disabled, so the front-end resolves nothing for it' );
 			return false;
+		}
+
+		// A regular expression source matches an unbounded set of paths, so none
+		// can be named: the change says only that redirects changed. It never
+		// escalates to a revalidate all, which would turn a per rule checkbox
+		// into a site wide stampede, and the redirect filter, which decides on a
+		// path, is not asked.
+		if ( $redirect->is_regex() ) {
+			return true === $this->pendingChanges->report( Change::redirects() );
 		}
 
 		$path = $this->source_path( $source );
@@ -204,9 +206,9 @@ class Redirection extends Base implements Hookable {
 		 *
 		 * It declines where the post save filter also admits: a redirect the
 		 * rules above turned away has already returned, so returning true
-		 * cannot resurrect it. A regular expression source names no single path
-		 * — there is nothing to hand the filter, and nothing it could be right
-		 * about. See ADR 0014.
+		 * cannot resurrect it. A regex redirect is never put to it: there is no
+		 * path to hand over. `nextjs_revalidate_change` is what drops its
+		 * change. See ADR 0014.
 		 *
 		 * @param bool   $should_revalidate Whether to revalidate the source path.
 		 * @param string $path              The source path, normalised.
@@ -312,7 +314,7 @@ class Redirection extends Base implements Hookable {
 	}
 
 	/**
-	 * Record a redirect whose source path was not revalidated, and why.
+	 * Record a redirect that reported nothing, and why.
 	 *
 	 * The only place a skip is reported: the redirect is saved through
 	 * Redirection's own REST routes from an admin that never reloads the page,

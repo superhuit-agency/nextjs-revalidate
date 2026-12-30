@@ -18,6 +18,7 @@ defined( 'ABSPATH' ) or die( 'Cheatin&#8217; uh?' );
  * | `post`      | `id`, `type`, `before: { uri, terms } \| null`, `after: { uri, terms } \| null` |
  * | `term`      | `id`, `taxonomy`, `before: { slug, uri } \| null`, `after: { slug, uri } \| null` |
  * | `redirect`  | `uri`                                                   |
+ * | `redirects` | none                                                    |
  * | `path`      | `uri`                                                   |
  * | `menu`      | `id`, `locations`                                       |
  * | `templates` | none                                                    |
@@ -42,6 +43,7 @@ final class Change {
 	const POST      = 'post';
 	const TERM      = 'term';
 	const REDIRECT  = 'redirect';
+	const REDIRECTS = 'redirects';
 	const PATH      = 'path';
 	const MENU      = 'menu';
 	const TEMPLATES = 'templates';
@@ -157,6 +159,18 @@ final class Change {
 	 */
 	public static function redirect( string $uri ): array {
 		return [ 'subject' => self::REDIRECT, 'uri' => $uri ];
+	}
+
+	/**
+	 * Redirects changed, and the paths cannot be named: a regex redirect's
+	 * change.
+	 *
+	 * See `docs/adr/0014-redirect-changes-revalidate-the-source-path.md`.
+	 *
+	 * @return array
+	 */
+	public static function redirects(): array {
+		return [ 'subject' => self::REDIRECTS ];
 	}
 
 	/**
