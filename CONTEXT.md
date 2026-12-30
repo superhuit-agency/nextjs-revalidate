@@ -368,9 +368,10 @@ the secret's own.
 
 **Unreadable header**:
 An **extra header** whose stored value can no longer be decrypted, because the
-key changed or the database came from another site. While a site holds one,
-every revalidation is a **refusal**, until an operator types the value again or
-removes the header.
+key changed or the database came from another site, or that code supplies with an
+empty or invalid name or value. While a site holds one, every revalidation is a
+**refusal**, until an operator types the value again or removes the header, or
+the code is corrected.
 _Avoid_: Invalid header — that is one refused when it is saved.
 
 **Endpoint path**:

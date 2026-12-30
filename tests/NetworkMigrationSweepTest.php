@@ -189,6 +189,9 @@ class NJR_Wpdb_Double {
 		return (string) $GLOBALS['njr_queue_tables'][ $site ];
 	}
 
+	// No site of this network stores an extra header.
+	public function get_row( $query ) { return null; }
+
 	public function query( $query ) {
 		$GLOBALS['njr_tables_dropped'][] = $GLOBALS['njr_current'];
 		unset( $GLOBALS['njr_queue_tables'][ $GLOBALS['njr_current'] ] );

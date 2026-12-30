@@ -440,6 +440,27 @@ $GLOBALS['salt_fails'] = false;
 $settings->migrate_db();
 check( 'https://front-end.test' === get_option( DOMAIN ) && $basic === read(), 'and loses them on a later request' );
 
+// A rollback to 2.1 sends the domain's credentials and ignores the header, so
+// the ones typed there since are the ones in use.
+site();
+update_option( DOMAIN, 'https://runbook:old@front-end.test' );
+$GLOBALS['options'][ DOMAIN ] = $legacy;
+$settings->migrate_db();
+check( 'https://front-end.test' === get_option( DOMAIN ) && $basic === read(), 'upgrading again after a rollback keeps the credentials typed since, not the older header' );
+
+// A write that skipped the sanitize callback, as one from WP-CLI does.
+site( [ HEADERS => [ 'X-Cli' => 'cl3ar', 'X-Bad' => "cl3ar\n" ] ] );
+$GLOBALS['salt_fails'] = true;
+$settings->migrate_db();
+check( 'cl3ar' === $GLOBALS['options'][ HEADERS ]['X-Cli'], 'with encryption failing, a value in clear is left as it is' );
+$GLOBALS['salt_fails'] = false;
+$settings->migrate_db();
+check( ! stored_holds( 'cl3ar' ) && [ 'X-Cli' => 'cl3ar' ] === read(), 'the next admin request encrypts every value left in clear' );
+check( [ 'X-Bad' ] === $settings->unreadable_headers() && [] === $GLOBALS['errors'], 'and one no header can have is named' );
+$row = $GLOBALS['options'][ HEADERS ];
+$settings->migrate_db();
+check( $row === $GLOBALS['options'][ HEADERS ], 'a row with nothing in clear is not written again' );
+
 // Headers supplied by code
 // ====
 
@@ -457,6 +478,16 @@ site( [ DOMAIN => $legacy ] );
 $GLOBALS['pre'][ HEADERS ] = [ 'X-Code' => 'fr0m-code' ];
 $settings->migrate_db();
 check( $legacy === get_option( DOMAIN ) && ! stored_holds( 'fr0m-code' ), 'the upgrade keeps the credentials a supplied list would hide' );
+
+foreach ( [ 'an unset variable' => false, 'null' => null, 'an empty value' => '', 'a value ending in a line break' => "t0ken\n" ] as $what => $value ) {
+	site();
+	$GLOBALS['pre'][ HEADERS ] = [ 'X-Code' => 'fr0m-code', 'X-Unset' => $value ];
+	deliver();
+	$outcome = probe();
+	check( [] === $GLOBALS['posts'] && 'unreadable_headers' === $outcome->get_error_code(), "$what supplied by code refuses the revalidation" );
+	check( false !== strpos( $outcome->get_error_message(), 'set by code' ) && false !== strpos( $outcome->get_error_message(), 'X-Unset' ) && false === strpos( $outcome->get_error_message(), 'X-Code' ), "$what: the refusal names that header alone, and the code" );
+	check( false !== strpos( screen(), 'X-Unset' ), "$what: the screen still lists the header" );
+}
 
 // An unreadable header
 // ====

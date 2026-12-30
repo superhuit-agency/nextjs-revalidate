@@ -12,7 +12,8 @@ defined( 'ABSPATH' ) or die( 'Cheatin&#8217; uh?' );
  * The option is a map from header name to value. A value the plugin writes is
  * `[ 'encrypted' => <base64 of nonce and ciphertext> ]`. A value code supplies
  * through `pre_option_nextjs_revalidate-extra_headers` is a plain string, so
- * the two cannot be mistaken for one another. The plugin never writes a string.
+ * the two cannot be mistaken for one another. The plugin never writes a string,
+ * and encrypts one another writer left in the row: see `encrypt_clear_values()`.
  *
  * Nothing here builds a request: `Traits\FrontEndRequest` does, out of what
  * `read()` answers.
@@ -68,7 +69,12 @@ class ExtraHeaders {
 	}
 
 	/**
-	 * The names of the headers whose stored value cannot be decrypted.
+	 * The names of the headers the site holds and cannot send: a stored value
+	 * that cannot be decrypted, or a value or a name that is not one a header can
+	 * have — an unset environment variable, say, in headers supplied by code.
+	 *
+	 * One of the plugin's own headers is not among them: it is never sent as an
+	 * extra header, and leaving it out changes nothing the front-end asks for.
 	 *
 	 * @param mixed $stored The option, as `get_option()` answers it.
 	 * @return string[]
@@ -79,7 +85,11 @@ class ExtraHeaders {
 		if ( ! is_array( $stored ) ) return $names;
 
 		foreach ( $stored as $name => $entry ) {
-			if ( self::is_encrypted( $entry ) && null === self::decrypt( $entry ) ) $names[] = (string) $name;
+			$name = (string) $name;
+			if ( self::is_reserved( $name ) ) continue;
+
+			$value = self::value_of( $entry );
+			if ( null === $value || '' !== self::name_problem( $name ) || '' !== self::value_problem( $value ) ) $names[] = $name;
 		}
 
 		return $names;
@@ -231,26 +241,51 @@ class ExtraHeaders {
 	}
 
 	/**
-	 * Store a basic-auth token as the `Authorization` extra header.
+	 * Encrypt every value the row holds in clear.
 	 *
-	 * @param string $token   `base64(user:pass)`.
-	 * @param bool   $replace Whether it takes the place of a stored
-	 *                        `Authorization`. When not, that one is kept, and
-	 *                        the token is not needed: it was never being sent.
+	 * The settings are registered on `admin_init`, so a write from WP-CLI, cron
+	 * or a REST request reaches the database without passing `sanitize()`. When
+	 * encryption fails the row is left alone, and the next admin request tries
+	 * again.
+	 *
+	 * @return void
+	 */
+	public static function encrypt_clear_values() {
+
+		$stored  = self::stored();
+		$headers = $stored;
+
+		// Whether or not the value can be sent: one that cannot is a value in
+		// clear all the same, and `unreadable()` names it either way.
+		foreach ( $stored as $name => $entry ) {
+			if ( ! is_scalar( $entry ) ) continue;
+
+			$encrypted = self::encrypt( (string) $entry );
+			if ( null === $encrypted ) return;
+
+			$headers[ $name ] = $encrypted;
+		}
+
+		if ( $headers !== $stored ) update_option( Settings::SETTINGS_EXTRA_HEADERS_NAME, $headers );
+	}
+
+	/**
+	 * Store a basic-auth token as the `Authorization` extra header, in place of
+	 * the one there is.
+	 *
+	 * @param string $token `base64(user:pass)`.
 	 *
 	 * @return bool|null True when a stored `Authorization` was replaced, false
-	 *                   when there was none to replace or it was kept, and null
-	 *                   when the header could not be stored — encryption failed,
-	 *                   or code supplies the headers, and would hide it.
+	 *                   when there was none to replace, and null when the header
+	 *                   could not be stored — encryption failed, or code supplies
+	 *                   the headers, and would hide it.
 	 */
-	public static function store_basic_auth( $token, $replace ) {
+	public static function store_basic_auth( $token ) {
 
 		if ( self::supplied_by_code() ) return null;
 
 		$stored   = self::stored();
 		$existing = self::find( $stored, 'Authorization' );
-
-		if ( null !== $existing && ! $replace ) return false;
 
 		$encrypted = self::encrypt( 'Basic ' . $token );
 		if ( null === $encrypted ) return null;
@@ -303,7 +338,8 @@ class ExtraHeaders {
 	public static function render() {
 
 		if ( self::supplied_by_code() ) {
-			$names = array_keys( self::read( get_option( Settings::SETTINGS_EXTRA_HEADERS_NAME, [] ) ) );
+			$supplied = get_option( Settings::SETTINGS_EXTRA_HEADERS_NAME, [] );
+			$names    = array_merge( array_keys( self::read( $supplied ) ), self::unreadable( $supplied ) );
 
 			printf(
 				'<p>%s</p>',
@@ -541,9 +577,19 @@ class ExtraHeaders {
 
 		if ( ! preg_match( '/^[!#$%&\'*+.^_`|~0-9A-Za-z-]+\z/', $name ) ) return __( 'it is not a valid header name', 'nextjs-revalidate' );
 
-		if ( in_array( strtolower( $name ), self::RESERVED, true ) ) return __( 'the plugin sets that header itself', 'nextjs-revalidate' );
+		if ( self::is_reserved( $name ) ) return __( 'the plugin sets that header itself', 'nextjs-revalidate' );
 
 		return '';
+	}
+
+	/**
+	 * Whether a name is one of the plugin's own headers.
+	 *
+	 * @param string $name
+	 * @return bool
+	 */
+	private static function is_reserved( $name ) {
+		return in_array( strtolower( $name ), self::RESERVED, true );
 	}
 
 	/**

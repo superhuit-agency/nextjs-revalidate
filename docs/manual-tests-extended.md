@@ -94,7 +94,8 @@ published page.
       `npx wp-env run cli wp option patch update nextjs_revalidate-extra_headers x-vercel-protection-bypass encrypted bm90LWEtdmFsdWU=`,
       then load any wp-admin screen. Expect an error notice naming
       `x-vercel-protection-bypass` and advising a revalidate all. Probe: expect
-      nothing in the console, and a notice naming the header.
+      nothing in the console, and a notice naming the header. Open a post in the
+      block editor: expect the same notice there, and not dismissible.
 - [ ] **Tick Remove on that row, save, and restore the path to `/revalidate`.**
       Expect the notice gone and a probe to succeed.
 

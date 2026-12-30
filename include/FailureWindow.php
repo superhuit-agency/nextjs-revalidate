@@ -247,7 +247,16 @@ class FailureWindow extends Base implements Hookable {
 	 */
 	public function get_degraded_notice() {
 
-		// First, so a window that is not degraded never asks the unconfigured
+		// An unreadable header stops every revalidation, and a refusal never
+		// enters the window: whatever the window says is about requests sent
+		// before it. So its own notice speaks alone, and on a block editor
+		// screen, where core hides that one, it is handed over from here.
+		if ( $this->settings->is_configured() ) {
+			$unreadable = $this->settings->get_unreadable_headers_notice();
+			if ( !is_null($unreadable) ) return $this->is_block_editor_screen() ? $unreadable : null;
+		}
+
+		// Before the rest, so a window that is not degraded never asks the unconfigured
 		// notice's filter below about a notice nobody would see.
 		if ( !self::is_degraded() ) return null;
 

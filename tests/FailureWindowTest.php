@@ -64,6 +64,31 @@ function delete_option( $name ) {
 	return true;
 }
 
+function maybe_unserialize( $value ) {
+	return unserialize( $value );
+}
+
+function wp_salt( $scheme = 'auth' ) {
+	return 'fixture-salt';
+}
+
+/** The one query the extra headers make past the filters: an option's row. */
+class NJR_Test_Wpdb {
+
+	public $options = 'wp_options';
+
+	public function prepare( $query, $name ) {
+		return $name;
+	}
+
+	public function get_row( $name ) {
+		return array_key_exists( $name, $GLOBALS['njr_test_options'] )
+			? (object) [ 'option_value' => serialize( $GLOBALS['njr_test_options'][ $name ] ) ]
+			: null;
+	}
+}
+$GLOBALS['wpdb'] = new NJR_Test_Wpdb();
+
 class WP_Error {
 
 	private $code;
@@ -512,6 +537,27 @@ configure_site();
 read_as( ['manage_options'] );
 on_block_editor_screen();
 assert_same( 'a block editor screen on a healthy site is handed nothing', null, ( new FailureWindow() )->get_block_editor_degraded_notice() );
+
+// An unreadable header refuses everything, and a refusal never enters the window.
+// So its own notice speaks in the degraded one's place, and on a block editor
+// screen, where core hides it, this hands it over — degraded or not.
+foreach ( [ 'a healthy' => false, 'a degraded' => true ] as $window => $degraded ) {
+	if ( $degraded ) degraded_site();
+	else {
+		reset_site();
+		configure_site();
+		read_as( ['manage_options'] );
+	}
+	update_option( Settings::SETTINGS_EXTRA_HEADERS_NAME, [ 'X-Lost' => [ 'encrypted' => 'bm90LWEtdmFsdWU=' ] ] );
+
+	on_block_editor_screen( false );
+	assert_same( "$window window says nothing beside the unreadable header notice", '', rendered_notice() );
+
+	on_block_editor_screen();
+	$notice = ( new FailureWindow() )->get_block_editor_degraded_notice();
+	assert_contains( "$window window hands the block editor the unreadable header", 'X-Lost', $notice['message'] ?? '' );
+	assert_same( 'with a link to the settings', 1, count( $notice['actions'] ?? [] ) );
+}
 
 // The markup escapes what it prints.
 degraded_site();
