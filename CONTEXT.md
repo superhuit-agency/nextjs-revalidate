@@ -47,10 +47,10 @@ and a language is not one.
 
 **Routing setting**:
 A value held once for the whole site, by WordPress, by an **integration** or by a
-plugin the site names it for, that decides which content lives at which path: the
-permalink structure, the category and tag bases, the front page and the posts
-page, the posts per page, a language's prefix, a shop's product base. A change to
-any of them can move every path on the site.
+plugin or theme the site names it for, that decides which content lives at which
+path: the permalink structure, the category and tag bases, the front page and the
+posts page, the posts per page, a language's prefix, a shop's product base. A
+change to any of them can move every path on the site.
 _Avoid_: Permalink setting — the front page and the posts per page are not
 permalinks; site setting — that is what the front-end renders, not where.
 
