@@ -180,15 +180,18 @@ class RedirectRevalidationTest extends PendingChangesTestCase {
 	public function test_the_change_filter_can_drop_a_regex_redirect_change() {
 		$this->configure_site();
 
+		$seen = [];
 		add_filter(
 			'nextjs_revalidate_change',
-			function ( $change ) {
+			function ( $change ) use ( &$seen ) {
+				$seen[] = $change;
 				return 'redirects' === $change['subject'] ? false : $change;
 			}
 		);
 
 		$this->create_redirect( [ 'url' => '/blog/(.*)', 'regex' => 1 ] );
 
+		$this->assertSame( [ Change::redirects() ], $seen, 'The filter is asked about the change it drops.' );
 		$this->assertNoPendingChanges();
 	}
 
