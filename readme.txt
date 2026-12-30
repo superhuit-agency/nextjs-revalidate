@@ -4,7 +4,7 @@ Tags: Next.js, Nextjs, Next, Cache, revalidate, Purge
 Requires at least: 5.6
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.1.1
+Stable tag: 2.2.0
 license: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -190,7 +190,7 @@ add_filter( 'nextjs_revalidate_log_max_size', function( $bytes ) {
 
 == Changelog ==
 
-= Unreleased =
+= 2.2.0 =
 
 * Added: a regex redirect in Redirection reports `{ "subject": "redirects" }`
   when it is created, edited or deleted while enabled, and when it is enabled or
