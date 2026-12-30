@@ -135,3 +135,10 @@ with a transport error quoting the header and a log file that must not hold the
 secret afterwards. `purge-outcome-test.php` pinned the `GET`'s trip, and went
 with it in #160; `tests/transport-redaction-test.php` drives the trait through
 the `POST` alone.
+
+## Amended for v2.2: extra headers are redacted too
+
+Decided in ADR 0045. The value of every **extra header** goes through the by-value
+pass beside the secret, in the same spellings. For an `Authorization` value, so do
+the part after its scheme and, for `Basic`, the decoded password, because a
+message can quote either alone.

@@ -86,3 +86,9 @@ delivery that arrived has nothing to report.
 The README's contract says a 307 or a 308 to the same origin is followed and any
 other 3xx is a failure, and the 2.0.0 changelog says 1.x followed any redirect
 and 2.0 does not.
+
+## Amended for v2.2: an extra `Authorization` wins on every hop
+
+Decided in ADR 0045. **Extra headers** are sent again on each redirect followed.
+When one of them is `Authorization`, it is sent whatever credentials the hop's URL
+carries, a `Location`'s own included. Without one, credentials carry over as above.
