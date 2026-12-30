@@ -80,3 +80,15 @@ what the plugin itself logs, whichever header carried it.
 
 The credentials themselves are not redacted from transport messages, as before
 this decision.
+
+## Amended for v2.2: credentials move out of the domain
+
+Decided in ADR 0045, because the settings screen showed the password in clear.
+Credentials are now an `Authorization` **extra header**: the upgrade moves them
+there, and so does saving a domain that holds some. What decides where the secret
+goes is whether `Authorization` carries something else, and the request sent is
+the same. The rejection of a setting, above, no longer holds: its reason was that
+a setting could contradict the domain, and the domain no longer says anything.
+
+A URL that still has credentials is sent as this record says, unless the site
+defines its own `Authorization`.

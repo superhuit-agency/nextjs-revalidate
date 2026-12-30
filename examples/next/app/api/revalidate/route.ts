@@ -329,9 +329,9 @@ function allTags(change: AllChange): string[] {
  * with no secret configured here authorises nothing.
  *
  * `X-Nextjs-Revalidate-Secret` first, holding the bare secret: the plugin sends
- * it there when its revalidate domain has basic-auth credentials, which take
- * `Authorization` — and behind a proxy checking them, `Authorization` is the
- * proxy's `Basic`. Otherwise `Authorization: Bearer <secret>`.
+ * it there when the site sends `Authorization` as an extra header, basic auth
+ * included — and behind a proxy checking it, `Authorization` is the proxy's.
+ * Otherwise `Authorization: Bearer <secret>`.
  */
 function authorised(headers: Headers): boolean {
 	if (SECRET === "") return false;

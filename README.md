@@ -23,6 +23,7 @@ site's Next.js route has to change with it, in the same deploy. Read the
 | Revalidate domain | yes | — (e.g. `https://example.com`) |
 | Revalidate path | no | `/api/revalidate` |
 | Revalidate secret | yes | — |
+| Extra headers | no | none |
 
 A standard install fills in the domain and the secret. The path exists for an
 app that routes its endpoint somewhere else, and falls back to the default shown
@@ -31,6 +32,60 @@ in its placeholder when left empty. Every change goes to that one route.
 Sites upgrading from 1.6.x had a single, fully-qualified revalidate URL. It is
 split into a domain and a path automatically on the first admin request after the
 upgrade, custom paths and all — nothing to do by hand.
+
+### Extra headers
+
+A front-end can sit behind a protection that lets a request through only if it
+carries a given header: Vercel's Deployment Protection
+(`x-vercel-protection-bypass`), Cloudflare Access, a proxy. **Extra headers**, on
+the Next.js API tab, is a list of names and values sent with every request to the
+front-end, probes and followed redirects included. It is per site, as the domain
+and the secret are.
+
+A saved value is never shown again: the screen says it is saved, and offers to
+replace or remove it. A row is refused, and the value it held kept, when its name
+is not a valid header name, is already used in any letter case, or is one of the
+plugin's own (`X-Nextjs-Revalidate-Secret`, `Content-Type`), or when its value is
+empty or holds a line break or a control character.
+
+**Basic auth** is an `Authorization` extra header. Credentials typed into the
+revalidate domain — `https://user:pass@staging.example.com` — are stored as
+`Authorization: Basic …` and stripped from the domain, replacing an
+`Authorization` the site already had. A site upgrading with credentials in its
+domain has them moved on the first admin request, and sends the same request.
+
+**Values are encrypted in the database.** The key comes from
+`NEXTJS_REVALIDATE_ENCRYPTION_KEY` when `wp-config.php` defines it, and from
+WordPress's salts otherwise:
+
+```php
+define( 'NEXTJS_REVALIDATE_ENCRYPTION_KEY', 'a long random string' );
+```
+
+Without the constant, **changing the salts loses the values** — some security
+plugins do so on a schedule, so define it on those sites. Adding the constant
+later locks nothing out: values encrypted with the salts are still read, and the
+next save writes them with the constant. Changing or removing the constant loses
+the values it encrypted. Encryption protects a copy of the database and nothing
+more: whoever can read `wp-config.php` or run PHP on the site can read them.
+
+When a value cannot be decrypted — the key changed, or the database came from
+another site — **every revalidation is refused**, probes included, and a notice
+names the headers to type again. Run a revalidate all afterwards.
+
+Code can supply the headers instead, as a `name => value` array in clear, through
+WordPress's own filter. The settings screen then lists the names, and nothing is
+written to the database. A domain with credentials cannot be saved while code
+does.
+
+```php
+add_filter( 'pre_option_nextjs_revalidate-extra_headers', function () {
+	return [ 'x-vercel-protection-bypass' => getenv( 'VERCEL_BYPASS' ) ];
+} );
+```
+
+Rolling back to 2.1 loses basic auth until the credentials are typed into the
+revalidate domain again.
 
 ## The front-end contract
 
@@ -48,16 +103,15 @@ Content-Type: application/json
 ```
 
 - **`Authorization`** carries the site's revalidate secret, after `Bearer ` —
-  unless the revalidate domain has basic-auth credentials, below. It is never
+  unless the site sends `Authorization` as an extra header, below. It is never
   sent in the URL or the body.
 - **`version`** is the contract version, `2`. See the rules below.
 - **`changes`** is a non-empty array of changes, one object per subject that
   changed.
 
-**A front-end behind basic auth** has its credentials in the revalidate domain —
-`https://user:pass@staging.example.com`. They need `Authorization`, so for that
-domain the request sends them there as `Authorization: Basic …`, and the secret,
-bare, in its own header instead:
+**A front-end behind basic auth**, or behind anything else that reads
+`Authorization`, has that header among the site's [extra headers](#extra-headers).
+It is then sent as it is, and the secret, bare, in its own header instead:
 
 ```http
 Authorization: Basic <base64(user:pass)>
@@ -67,9 +121,11 @@ X-Nextjs-Revalidate-Secret: <secret>
 The secret is in exactly one of the two headers. Read
 `X-Nextjs-Revalidate-Secret` when the request has it, and
 `Authorization: Bearer` otherwise — in that order, because behind a proxy that
-checks the credentials, `Authorization` is the proxy's `Basic`. The
+checks the credentials, `Authorization` is the proxy's. Every other extra header
+is sent beside these, on each request. The
 [reference route](examples/next/app/api/revalidate/route.ts) reads both
-([ADR 0042](docs/adr/0042-a-domain-with-credentials-moves-the-secret-to-its-own-header.md)).
+([ADR 0042](docs/adr/0042-a-domain-with-credentials-moves-the-secret-to-its-own-header.md),
+[ADR 0045](docs/adr/0045-a-site-adds-its-own-headers-encrypted-at-rest.md)).
 
 The changes are the **pending changes** of the WordPress request that produced
 them, delivered when that request ends — after the editor has had their answer,
@@ -540,7 +596,7 @@ rather than by which route produced them:
 | `200` | Every item was accepted into the pending changes. |
 | `207` | Some items were accepted and some were not — read `results[].success` for which. Only the batch route can answer this. |
 | `400` | No item was accepted, and the items are why: one carried no `path`. Also the answer when the request itself could not be read — no `path` on the single route, or no `items` array on the batch route. |
-| `503` | No item was accepted because this site is unconfigured: the revalidate domain or the secret is missing, so nothing can be revalidated until an operator supplies them. |
+| `503` | No item was accepted because this site refuses revalidations: the revalidate domain or the secret is missing, or an extra header cannot be decrypted. Nothing can be revalidated until an operator fixes it. |
 | `500` | No item was accepted because of something on this site: the site's own `nextjs_revalidate_change` filter dropped the change, or something threw. Also what a site holding **no secret at all** answers, from the permission check, with the code `missing_secret`. |
 | `401`/`403` | The secret did not match. Nothing was reported. |
 

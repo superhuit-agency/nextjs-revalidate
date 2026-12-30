@@ -71,6 +71,16 @@
 	}
 }
 
+.njr-extra-headers {
+	border-collapse: collapse;
+
+	th,
+	td {
+		padding: 0 12px 8px 0;
+		vertical-align: bottom;
+	}
+}
+
 .njr-log-viewer {
 	max-width: 960px;
 

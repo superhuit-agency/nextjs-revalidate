@@ -142,7 +142,8 @@ repairs it at the end.
 - [ ] **Load any classic admin screen.** Expect an error notice: "Next.js
       revalidate is not keeping this site up to date — 3 of the last 10
       revalidations failed…", naming the most recent error as "the front-end
-      rejected the secret", with a "Check the Next.js Revalidate settings" link.
+      rejected the request — check the secret, or a protection in front of the
+      front-end (http_401)", with a "Check the Next.js Revalidate settings" link.
 - [ ] **Open the block editor.** Expect the same warning as a block editor
       notice, and expect it **not** to be dismissible — it is a condition, not an
       acknowledgement.

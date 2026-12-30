@@ -28,9 +28,8 @@ Content-Type: application/json
 { "version": 2, "changes": [ { "subject": "post", "id": 42, "type": "post", "before": { "uri": "/hello/" }, "after": { "uri": "/hello-world/" } } ] }
 ```
 
-A revalidate domain with basic-auth credentials, `https://user:pass@…`, sends
-them as `Authorization: Basic`, and the secret in `X-Nextjs-Revalidate-Secret`
-instead.
+A site that sends `Authorization` as an extra header — basic auth is one — sends
+it in place of the `Bearer` one, and the secret in `X-Nextjs-Revalidate-Secret`.
 
 The subjects are `post`, `redirect`, `path`, `menu`, `templates` and `all`. Any
 2xx answer is a success. The full contract — every field, when it is `null`, the
@@ -40,6 +39,18 @@ https://github.com/superhuit-agency/nextjs-revalidate#the-front-end-contract
 
 The domain and the secret are required. The revalidate path (default
 `/api/revalidate`) is optional, for an app that routes its endpoint elsewhere.
+
+**Extra headers** (optional) are names and values sent with every request to the
+front-end, to get through a protection in front of it, such as
+`x-vercel-protection-bypass`. A saved value is never shown again. Basic-auth
+credentials typed into the revalidate domain are stored as an `Authorization`
+extra header and stripped from the domain.
+
+Values are encrypted in the database, with a key from the
+`NEXTJS_REVALIDATE_ENCRYPTION_KEY` constant of `wp-config.php` when it is
+defined, and from WordPress's salts otherwise. Without the constant, changing the
+salts loses the values. A site holding a value it cannot decrypt refuses every
+revalidation until it is typed again or removed.
 
 Sites upgrading from 1.6.x had a single, fully-qualified revalidate URL. It is
 split into a domain and a path automatically on the first admin request after
@@ -171,6 +182,20 @@ add_filter( 'nextjs_revalidate_log_max_size', function( $bytes ) {
 ```
 
 == Changelog ==
+
+= Unreleased =
+
+* Added: extra headers, a list of names and values sent with every request to the
+  front-end, encrypted in the database, so a front-end behind Vercel Deployment
+  Protection, Cloudflare Access or a proxy can be revalidated without code.
+* Changed: basic-auth credentials leave the revalidate domain. The upgrade, and
+  any later save, turn them into an `Authorization` extra header. The request
+  sent is the same.
+* Changed: the warning for a 401 or 403 names both causes, the secret and a
+  protection in front of the front-end.
+* Act on it: rolling back to 2.1 loses basic auth until the credentials are typed
+  into the revalidate domain again. On a site whose salts change, define
+  `NEXTJS_REVALIDATE_ENCRYPTION_KEY` in `wp-config.php`.
 
 = 2.1.1 =
 

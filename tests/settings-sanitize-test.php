@@ -192,6 +192,7 @@ class NextJsRevalidate {
 
 require_once __DIR__ . '/../include/Interfaces/Hookable.php';
 require_once __DIR__ . '/../include/Abstracts/Base.php';
+require_once __DIR__ . '/../include/ExtraHeaders.php';
 require_once __DIR__ . '/../include/Settings.php';
 require_once __DIR__ . '/../include/Traits/AdminBarMenu.php';
 require_once __DIR__ . '/../include/Traits/SendbackUrl.php';
@@ -258,9 +259,9 @@ function save( $name, $value ) {
 // One loop, and every setting in it carries a callback: a setting added to the
 // table without one is stored exactly as typed, which is this bug over again.
 check_same(
-	[ DOMAIN, PATH_OPT, SECRET, Settings::SETTINGS_ALLOW_REVALIDATE_ALL_NAME, Settings::SETTINGS_DEBUG ],
+	[ DOMAIN, PATH_OPT, SECRET, Settings::SETTINGS_ALLOW_REVALIDATE_ALL_NAME, Settings::SETTINGS_DEBUG, Settings::SETTINGS_EXTRA_HEADERS_NAME ],
 	array_keys( $GLOBALS['njr_test_sanitizers'] ),
-	'all five settings are registered with a sanitize callback'
+	'all six settings are registered with a sanitize callback'
 );
 
 // The domain
@@ -269,7 +270,7 @@ check_same(
 foreach ( [
 	[ ' https://example.com ',                       'https://example.com',               'a domain is trimmed' ],
 	[ "https://example.com\n",                       'https://example.com',               'a trailing line break is trimmed' ],
-	[ 'https://u:p@example.com:8080/sub?x=1#y',      'https://u:p@example.com:8080/sub',  'credentials, a port and a subdirectory are kept, and the query and fragment dropped' ],
+	[ 'https://example.com:8080/sub?x=1#y',          'https://example.com:8080/sub',      'a port and a subdirectory are kept, and the query and fragment dropped' ],
 	[ 'http://host.docker.internal:8083',            'http://host.docker.internal:8083',  'a plain http domain with a port is kept as typed' ],
 	[ 'https://example.com/',                        'https://example.com/',              'a trailing slash is left to composition' ],
 	[ 'HTTPS://Example.com',                         'HTTPS://Example.com',               'the scheme is matched whatever its case, and the value kept as typed' ],
@@ -366,7 +367,7 @@ foreach ( SWITCHES as $option ) {
 // output would store something different depending on whether the row existed.
 
 foreach ( [
-	[ 'sanitize_domain',        [ ' https://u:p@example.com:8080/sub?x=1#y ', 'https://example.com', '   ' ] ],
+	[ 'sanitize_domain',        [ ' https://example.com:8080/sub?x=1#y ', 'https://example.com', '   ' ] ],
 	[ 'sanitize_path',          [ ' /api/revalidate?secret=x ', '/a#b?c', '' ] ],
 	[ 'sanitize_secret',        [ "  my secret/+%\n", '' ] ],
 	[ 'sanitize_switch_set',    [ [ 'post' => 'on', 'page' => 'yes', 3 => 'on' ], 'on', [] ] ],

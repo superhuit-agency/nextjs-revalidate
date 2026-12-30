@@ -61,6 +61,18 @@ app.post('/behind-basic-auth', express.json(), (req, res) => {
 	revalidateV2(req, res);
 });
 
+// A front-end behind a header-gated protection, as Vercel's Deployment
+// Protection is: without the header it answers 401 before the secret is looked
+// at.
+app.post('/behind-bypass', express.json(), (req, res) => {
+	if (req.get('x-vercel-protection-bypass') !== 'runbook-bypass') {
+		res.status(401).json({ message: 'Protection bypass required' });
+		return;
+	}
+
+	revalidateV2(req, res);
+});
+
 // A front-end whose route moved, as a Next.js app with `trailingSlash: true`
 // answers the bare path: a 308 keeps the request and is followed, a 301 does
 // not and is a failure (ADR 0039). Both name a path, as Next.js does.

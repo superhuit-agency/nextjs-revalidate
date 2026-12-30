@@ -2,6 +2,7 @@
 
 namespace NextJsRevalidate\Traits;
 
+use NextJsRevalidate\ExtraHeaders;
 use WP_Error;
 
 /**
@@ -61,8 +62,9 @@ trait FrontEndRequest {
 	 * header most logging and tracing tools already redact, and it keeps the
 	 * secret out of every access log the URL would have landed in (ADR 0034).
 	 * A URL with basic-auth credentials needs `Authorization` for those, so
-	 * there the secret moves to a header of its own — see
-	 * `front_end_headers()` and ADR 0042.
+	 * there the secret moves to a header of its own, as it does when the site's
+	 * **extra headers** define `Authorization` — see `front_end_headers()`, ADR
+	 * 0042 and ADR 0045.
 	 *
 	 * Any 2xx is a success, because a `POST` may answer 202 or 204 as readily as
 	 * 200. A 307 or a 308 to the same origin is followed — it is how a Next.js
@@ -104,10 +106,15 @@ trait FrontEndRequest {
 		// it, and a throw from *there* would leave by the one door this method
 		// promises is shut. An unread secret redacts by shape alone, which is
 		// the half that matters for a URL.
-		$secret = '';
+		$secret    = '';
+		$sensitive = [];
 
 		try {
-			$secret = (string) $this->settings->secret;
+			$secret    = (string) $this->settings->secret;
+			$sensitive = [ $secret ];
+
+			$extra     = (array) $this->settings->extra_headers;
+			$sensitive = array_merge( $sensitive, self::sensitive_values( $extra ) );
 
 			$json = wp_json_encode( $body );
 
@@ -132,7 +139,8 @@ trait FrontEndRequest {
 				// Worked out for each hop, from the URL it goes to: which
 				// credentials that URL carries is `redirect_to_follow()`'s call,
 				// and they decide where the secret goes (ADR 0042).
-				$args['headers'] = self::front_end_headers( $url, $secret );
+				$args['headers'] = self::front_end_headers( $url, $secret, $extra );
+				$sensitive       = array_merge( $sensitive, self::url_values( $url ) );
 
 				$response = wp_remote_post( $url, $args );
 
@@ -140,7 +148,7 @@ trait FrontEndRequest {
 				// transport has to say about it is the diagnostic, so it is carried
 				// over rather than thrown away — redacted, because none of it was
 				// written here.
-				if ( is_wp_error($response) ) return new WP_Error( 'unreachable', self::redact_secret( $response->get_error_message(), $secret ) );
+				if ( is_wp_error($response) ) return new WP_Error( 'unreachable', self::redact_secret( $response->get_error_message(), $sensitive ) );
 
 				$status = intval( wp_remote_retrieve_response_code( $response ) );
 
@@ -175,7 +183,7 @@ trait FrontEndRequest {
 				)
 			);
 		} catch (\Throwable $th) {
-			return new WP_Error( 'exception', self::redact_secret( $th->getMessage(), $secret ) );
+			return new WP_Error( 'exception', self::redact_secret( $th->getMessage(), $sensitive ) );
 		}
 	}
 
@@ -186,57 +194,89 @@ trait FrontEndRequest {
 	 * A URL with credentials is a front-end behind basic auth, which reads
 	 * `Authorization` for them, and a request carries one `Authorization`
 	 * header: so the credentials go there, as `Basic`, and the secret goes
-	 * bare in `X-Nextjs-Revalidate-Secret`. The secret is in exactly one header
-	 * either way (ADR 0042).
+	 * bare in `X-Nextjs-Revalidate-Secret`. An `Authorization` among the extra
+	 * headers takes that place the same way, and wins over the URL's
+	 * credentials. The secret is in exactly one header either way (ADR 0042,
+	 * ADR 0045).
 	 *
-	 * @param string $url    The URL the request goes to.
-	 * @param string $secret The configured secret.
+	 * @param string                    $url    The URL the request goes to.
+	 * @param string                    $secret The configured secret.
+	 * @param array<string|int, string> $extra  The extra headers. None of them
+	 *                                          is one of the plugin's own.
 	 *
-	 * @return array<string, string>
+	 * @return array<string|int, string>
 	 */
-	protected static function front_end_headers( $url, $secret ) {
+	protected static function front_end_headers( $url, $secret, array $extra = [] ) {
 
-		$basic = self::basic_auth( $url );
+		$own_authorization = false;
+		foreach ( array_keys( $extra ) as $name ) {
+			if ( 0 === strcasecmp( (string) $name, 'Authorization' ) ) $own_authorization = true;
+		}
 
-		$secret_headers = '' === $basic
-			? [ 'Authorization' => 'Bearer ' . $secret ]
-			: [ 'Authorization' => 'Basic ' . $basic, 'X-Nextjs-Revalidate-Secret' => $secret ];
+		$basic = $own_authorization ? '' : ExtraHeaders::basic_auth( $url );
 
-		return $secret_headers + [ 'Content-Type' => 'application/json' ];
+		if ( $own_authorization ) $secret_headers = [ 'X-Nextjs-Revalidate-Secret' => $secret ];
+		elseif ( '' === $basic )  $secret_headers = [ 'Authorization' => 'Bearer ' . $secret ];
+		else                      $secret_headers = [ 'Authorization' => 'Basic ' . $basic, 'X-Nextjs-Revalidate-Secret' => $secret ];
+
+		// `+` rather than `array_merge()`, which renumbers a name that is all
+		// digits.
+		return $extra + $secret_headers + [ 'Content-Type' => 'application/json' ];
 	}
 
 	/**
-	 * A URL's credentials as a basic-auth token — `base64(user:pass)` — or ''
-	 * for a URL that names none.
+	 * What the extra headers hold that no message may quote: each value, what
+	 * follows the scheme of an `Authorization` value, and the password inside a
+	 * `Basic` one.
 	 *
-	 * Built here rather than left to the transport: libcurl builds it from the
-	 * URL only when no `Authorization` header is set, and the fsockopen
-	 * transport never builds it at all. The user and the password are
-	 * percent-decoded first, as libcurl decodes them, and a user with no
-	 * password is sent as `user:`. An `@` with nothing before it names no
-	 * credentials, and neither does one with only a `:` before it: libcurl
-	 * sends no `Basic` for either, so on 2.0 such a domain went out with
-	 * `Bearer`, and it still does.
+	 * @param array<string|int, string> $extra
+	 * @return string[]
+	 */
+	protected static function sensitive_values( array $extra ) {
+
+		$values = [];
+		foreach ( $extra as $name => $value ) {
+			$values[] = $value;
+			$values[] = trim( $value );
+
+			if ( 0 !== strcasecmp( (string) $name, 'Authorization' ) ) continue;
+			if ( ! preg_match( '/^\s*(\S+)\s+(.*\S)/', $value, $parts ) ) continue;
+
+			$values[] = $parts[2];
+
+			if ( 0 === strcasecmp( $parts[1], 'Basic' ) ) $values[] = self::basic_password( $parts[2] );
+		}
+
+		return $values;
+	}
+
+	/**
+	 * The same for the credentials of a URL a request goes to.
 	 *
 	 * @param string $url
+	 * @return string[]
+	 */
+	protected static function url_values( $url ) {
+
+		$token = ExtraHeaders::basic_auth( $url );
+		if ( '' === $token ) return [];
+
+		$typed = explode( ':', rtrim( ExtraHeaders::credentials( $url ), '@' ), 2 );
+
+		return [ $token, self::basic_password( $token ), $typed[1] ?? '' ];
+	}
+
+	/**
+	 * The password a basic-auth token holds, or ''.
 	 *
+	 * @param string $token
 	 * @return string
 	 */
-	protected static function basic_auth( $url ) {
+	protected static function basic_password( $token ) {
 
-		// `credentials()` keeps the `@`, which is no part of either. `rtrim()`
-		// rather than `substr( …, 0, -1 )`, which answers false for '' on PHP
-		// 7.4 — and false is not '', so a URL with no credentials would send
-		// `Basic Og==`. Only the one `@` goes: a user or password cannot end
-		// in an unencoded one.
-		$credentials = rtrim( self::credentials( $url ), '@' );
-		if ( '' === $credentials || ':' === $credentials ) return '';
+		$pair = explode( ':', (string) base64_decode( $token ), 2 );
 
-		// The first `:` ends the user: a user cannot hold one unencoded, and a
-		// password can.
-		$parts = explode( ':', $credentials, 2 );
-
-		return base64_encode( rawurldecode( $parts[0] ) . ':' . rawurldecode( $parts[1] ?? '' ) );
+		return $pair[1] ?? '';
 	}
 
 	/**
@@ -293,30 +333,12 @@ trait FrontEndRequest {
 		// An absolute URL on the same origin: as spelt, with the credentials of
 		// `$from` after its scheme unless it names credentials of its own.
 		// `origin()` has already proved both are `scheme://host` URLs.
-		$credentials = self::credentials( $from );
-		if ( '' === $credentials || '' !== self::credentials( $location ) ) return $location;
+		$credentials = ExtraHeaders::credentials( $from );
+		if ( '' === $credentials || '' !== ExtraHeaders::credentials( $location ) ) return $location;
 
 		if ( ! preg_match( '#^[a-z][a-z0-9+.-]*://#i', $location, $scheme ) ) return '';
 
 		return $scheme[0] . $credentials . substr( $location, strlen( $scheme[0] ) );
-	}
-
-	/**
-	 * A URL's credentials as spelt in it, `@` included — `user:pass@` — or ''
-	 * for a URL that names none.
-	 *
-	 * Read off the authority rather than out of `wp_parse_url()`'s `user` and
-	 * `pass`, so they carry over exactly as typed, percent-encoding and all.
-	 * Everything up to the last `@` before the path is the credentials: a host
-	 * cannot hold one.
-	 *
-	 * @param string $url
-	 *
-	 * @return string
-	 */
-	protected static function credentials( $url ) {
-
-		return preg_match( '#^[a-z][a-z0-9+.-]*://([^/?\#]*@)#i', $url, $match ) ? $match[1] : '';
 	}
 
 	/**
@@ -345,7 +367,8 @@ trait FrontEndRequest {
 	}
 
 	/**
-	 * One message of arbitrary origin, with the secret taken out of it.
+	 * One message of arbitrary origin, with the secret and every other value a
+	 * request carries taken out of it.
 	 *
 	 * Applied to every message this plugin did not write itself, because what
 	 * is on the other end of one is a transport or a `pre_http_request` filter
@@ -383,12 +406,14 @@ trait FrontEndRequest {
 	 * text (`in 1.2s` becoming `in ***.2s`), and that is the cheaper failure:
 	 * a garbled diagnostic fails safe, a length guard fails open.
 	 *
-	 * @param string $message The message as it came back.
-	 * @param string $secret  The configured secret, or '' when it could not be read.
+	 * @param string   $message The message as it came back.
+	 * @param string[] $secrets The configured secret, and what the extra headers
+	 *                          and the URL's credentials hold. Empty when none
+	 *                          could be read.
 	 *
 	 * @return string The message, safe to write anywhere this plugin writes.
 	 */
-	protected static function redact_secret( $message, $secret ) {
+	protected static function redact_secret( $message, array $secrets ) {
 
 		$message = (string) $message;
 
@@ -399,20 +424,24 @@ trait FrontEndRequest {
 
 		if ( ! is_string( $blanked ) ) return self::$redaction;
 
-		$secret = (string) $secret;
+		// Every spelling a value can appear in. `add_query_arg()` urlencodes what
+		// it puts in a URL, so the encoded form is the one a message quoting a
+		// request actually holds; the by-shape pass covers that only while it is
+		// still sitting in a `secret=` arg, and a transport is free to quote a
+		// bare URL-encoded fragment instead. rawurlencode() differs only on the
+		// space — `%20` against `+` — and which one comes back is the
+		// transport's choice, not ours.
+		$needles = [];
+		foreach ( $secrets as $secret ) {
+			$secret = (string) $secret;
+			if ( '' === $secret ) continue;
 
-		// str_replace() with an empty needle is a no-op rather than an error,
-		// but saying so out loud is cheaper than making the next reader check.
-		if ( '' === $secret ) return $blanked;
+			array_push( $needles, $secret, urlencode( $secret ), rawurlencode( $secret ) );
+		}
 
-		// Every spelling the configured value can appear in. `add_query_arg()`
-		// urlencodes what it puts in a URL, so the encoded form is the one a
-		// message quoting a request actually holds; the by-shape pass covers
-		// that only while it is still sitting in a `secret=` arg, and a
-		// transport is free to quote a bare URL-encoded fragment instead.
-		// rawurlencode() differs only on the space — `%20` against `+` — and
-		// which one comes back is the transport's choice, not ours.
-		$needles = array_unique( [ $secret, urlencode( $secret ), rawurlencode( $secret ) ] );
+		if ( empty( $needles ) ) return $blanked;
+
+		$needles = array_unique( $needles );
 
 		// Longest first: str_replace() walks the needles in order and rescans
 		// what earlier ones left behind, so a shorter spelling that is part of

@@ -153,6 +153,7 @@ require_once __DIR__ . '/../include/Traits/WhenPluginsLoaded.php';
 require_once __DIR__ . '/../include/Traits/AdminBarMenu.php';
 require_once __DIR__ . '/../include/Traits/SendbackUrl.php';
 require_once __DIR__ . '/../include/Traits/BlockEditorScreen.php';
+require_once __DIR__ . '/../include/ExtraHeaders.php';
 require_once __DIR__ . '/../include/Traits/FrontEndRequest.php';
 require_once __DIR__ . '/../include/Logger.php';
 require_once __DIR__ . '/../include/LogTail.php';
