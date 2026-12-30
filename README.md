@@ -341,7 +341,9 @@ them reports **one** revalidate all of the whole site for the request,
 however many were saved: the Reading screen saves four at once
 ([ADR 0044](docs/adr/0044-a-routing-setting-reports-a-revalidate-all.md)).
 
-WordPress's are:
+An option is a routing setting when its name is on the list the
+[`nextjs_revalidate_routing_setting_options`](#nextjs_revalidate_routing_setting_options)
+filter returns. By default that is WordPress's own:
 
 `permalink_structure`, `category_base`, `tag_base`, `show_on_front`,
 `page_on_front`, `page_for_posts`, `posts_per_page`
@@ -349,7 +351,21 @@ WordPress's are:
 One reports when it is added, updated to a different value, or deleted —
 whether or not the new value moves a path in practice: `page_on_front` changed
 while `show_on_front` is `posts` still reports. Saving a value an option already
-holds reports nothing. The [Polylang](#polylang) integration adds its own.
+holds reports nothing.
+
+A plugin or a theme can keep its own option that moves paths, which only the site
+knows about. Name it with the filter. WooCommerce keeps its product, category and
+tag bases in one:
+
+```php
+add_filter( 'nextjs_revalidate_routing_setting_options', function( $option_names ) {
+	$option_names[] = 'woocommerce_permalinks';
+	return $option_names;
+} );
+```
+
+The [Polylang](#polylang) integration reports its own routing settings, which are
+keys inside one option and not on this list.
 
 Not reported:
 
@@ -357,9 +373,8 @@ Not reported:
   activation and on registering a post type, and some on every request; a
   rewrite slug changed in code arrives with a deploy, and an operator's revalidate
   all is the answer there.
-- **An option a site owns** that moves paths — `woocommerce_permalinks`, a post
-  type plugin's slug option. The list is not filterable; run revalidate all after
-  changing one.
+- **An option the list does not name.** Nothing detects which options move paths:
+  add it with the filter, or run revalidate all after changing it.
 
 ### Probing the front-end
 
@@ -1256,6 +1271,34 @@ add_filter( 'nextjs_revalidate_site_setting_options', function( $option_names ) 
 | Name | Type | Description |
 | --- | --- | --- |
 | option_names | string[] | The site setting options: WordPress's defaults, and those the active integrations add. An entry ending in `*` is a prefix |
+
+### nextjs_revalidate_routing_setting_options
+
+Filters which options are [routing settings](#routing-settings): values that
+decide which content lives at which path, whose change — added, updated to a
+different value, or deleted — reports a revalidate all of the whole site. Read
+every time an option changes, so a filter added late still counts.
+
+Add an option that moves paths, or remove one of WordPress's own that moves none
+on your front-end, such as `posts_per_page` where the front-end paginates by its
+own count. An entry ending in `*` names every option starting with what comes
+before it; a bare `*` names none, and an entry that is not a string is ignored. A
+callback that returns something other than an array leaves WordPress's own list in
+place.
+
+#### Usage
+```php
+add_filter( 'nextjs_revalidate_routing_setting_options', function( $option_names ) {
+	$option_names[] = 'woocommerce_permalinks';
+	return array_diff( $option_names, [ 'posts_per_page' ] );
+} );
+```
+
+#### Arguments
+
+| Name | Type | Description |
+| --- | --- | --- |
+| option_names | string[] | The routing setting options: WordPress's seven. An entry ending in `*` is a prefix |
 
 ### nextjs_revalidate_purge_action_permalink
 

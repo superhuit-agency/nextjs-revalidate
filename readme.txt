@@ -191,6 +191,9 @@ add_filter( 'nextjs_revalidate_log_max_size', function( $bytes ) {
 
 = Unreleased =
 
+* Added: the `nextjs_revalidate_routing_setting_options` filter, with which a
+  site names its own options that move paths, such as `woocommerce_permalinks`,
+  so changing one revalidates the whole site, or removes one of WordPress's.
 * Added: extra headers, a list of names and values sent with every request to the
   front-end, encrypted in the database, so a front-end behind Vercel Deployment
   Protection, Cloudflare Access or a proxy can be revalidated without code.

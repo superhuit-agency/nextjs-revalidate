@@ -102,16 +102,30 @@ class SiteSettings extends Base implements Hookable {
 		$options = $filtered;
 		if ( ! is_array( $options ) ) return false;
 
-		if ( in_array( $option, $options, true ) ) return true;
+		return self::is_named( $option, $options );
+	}
 
-		foreach ( $options as $entry ) {
+	/**
+	 * Whether a list of option names and prefixes names an option. An entry
+	 * ending in `*` is a prefix; a bare `*`, and an entry that is not a string,
+	 * name nothing. Shared with `RoutingSettings`, whose filter takes the same
+	 * entries.
+	 *
+	 * @param string $option  The option's name.
+	 * @param array  $entries Option names, and prefixes.
+	 * @return bool
+	 */
+	public static function is_named( string $option, array $entries ): bool {
+		if ( in_array( $option, $entries, true ) ) return true;
+
+		foreach ( $entries as $entry ) {
 			if ( ! is_string( $entry ) || '*' !== substr( $entry, -1 ) ) continue;
 
 			$prefix = substr( $entry, 0, -1 );
 
 			// A bare `*` would name every option on the site — the cron array
-			// and every transient among them — and report a settings change
-			// from nearly every request. It names none.
+			// and every transient among them — and report a change from nearly
+			// every request. It names none.
 			if ( '' === $prefix ) continue;
 
 			if ( 0 === strpos( $option, $prefix ) ) return true;
