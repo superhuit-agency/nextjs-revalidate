@@ -87,6 +87,10 @@ published page.
       value field, and a note that the values depend on the site's WordPress
       salts. View the page's source: expect no `runbook-bypass`. Probe again:
       expect the success notice.
+- [ ] **Press "Add header" twice.** Expect two more empty rows, the cursor in
+      the newest name field, and no save. Name them `X-Test-1` and `X-Test-2`,
+      give each a value, and save: expect both to read "value saved". Then tick
+      Remove on both and save.
 - [ ] **Add a second header `Content-Type` with any value, and save.** Expect
       `The extra header “Content-Type” was not saved: the plugin sets that header
       itself.`, and the bypass header still listed.
@@ -94,7 +98,8 @@ published page.
       `npx wp-env run cli wp option patch update nextjs_revalidate-extra_headers x-vercel-protection-bypass encrypted bm90LWEtdmFsdWU=`,
       then load any wp-admin screen. Expect an error notice naming
       `x-vercel-protection-bypass` and advising a revalidate all. Probe: expect
-      nothing in the console, and a notice naming the header.
+      nothing in the console, and a notice naming the header. Open a post in the
+      block editor: expect the same notice there, and not dismissible.
 - [ ] **Tick Remove on that row, save, and restore the path to `/revalidate`.**
       Expect the notice gone and a probe to succeed.
 

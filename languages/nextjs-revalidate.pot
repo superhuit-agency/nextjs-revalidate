@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv3.
 msgid ""
 msgstr ""
-"Project-Id-Version: Next.js Revalidate 2.1.1\n"
+"Project-Id-Version: Next.js Revalidate 2.2.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/nextjs-revalidate\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-30T14:25:05+00:00\n"
+"POT-Creation-Date: 2026-12-30T15:18:17+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Poedit-Basepath: ..\n"
@@ -26,7 +26,7 @@ msgstr ""
 
 #. Plugin Name of the plugin
 #: nextjs-revalidate.php
-#: include/Settings.php:234
+#: include/Settings.php:243
 msgid "Next.js Revalidate"
 msgstr ""
 
@@ -51,178 +51,183 @@ msgid "https://www.superhuit.ch"
 msgstr ""
 
 #. translators: %s: a list of header names.
-#: include/ExtraHeaders.php:313
+#: include/ExtraHeaders.php:350
 #, php-format
 msgid "These headers are set by code, and cannot be changed here: %s"
 msgstr ""
 
-#: include/ExtraHeaders.php:327
+#: include/ExtraHeaders.php:364
 msgid "Name"
 msgstr ""
 
-#: include/ExtraHeaders.php:327
+#: include/ExtraHeaders.php:364
 msgid "Value"
 msgstr ""
 
-#: include/ExtraHeaders.php:333
+#: include/ExtraHeaders.php:370
 msgid "value cannot be read, type it again"
 msgstr ""
 
-#: include/ExtraHeaders.php:334
+#: include/ExtraHeaders.php:371
+#: include/Settings.php:487
 msgid "value saved"
 msgstr ""
 
-#: include/ExtraHeaders.php:343
-msgid "Replace value"
+#: include/ExtraHeaders.php:399
+msgid "Add header"
 msgstr ""
 
-#. translators: %s: a header name, or the name of the revalidate secret's field.
-#: include/ExtraHeaders.php:345
-#, php-format
-msgid "Replace the value of %s"
-msgstr ""
-
-#: include/ExtraHeaders.php:346
-msgid "Remove"
-msgstr ""
-
-#: include/ExtraHeaders.php:355
-msgid "New header name"
-msgstr ""
-
-#: include/ExtraHeaders.php:356
-msgid "New header value"
-msgstr ""
-
-#: include/ExtraHeaders.php:364
+#: include/ExtraHeaders.php:404
 msgid "Optional. Sent with every request to the front-end, to get through a protection in front of it. A saved value is never shown again: leave its field empty to keep it."
 msgstr ""
 
-#: include/ExtraHeaders.php:374
+#: include/ExtraHeaders.php:414
 #, php-format
 msgid "Some values are still encrypted with this site's WordPress salts: changing the salts loses them. Save to encrypt them with %s."
 msgstr ""
 
-#: include/ExtraHeaders.php:375
+#: include/ExtraHeaders.php:415
 #, php-format
 msgid "These values are encrypted with this site's WordPress salts: changing the salts loses them. Define %s in wp-config.php to use a key of its own."
 msgstr ""
 
-#: include/ExtraHeaders.php:475
+#: include/ExtraHeaders.php:434
+msgid "New header name"
+msgstr ""
+
+#: include/ExtraHeaders.php:435
+msgid "New header value"
+msgstr ""
+
+#: include/ExtraHeaders.php:454
+msgid "Replace value"
+msgstr ""
+
+#. translators: %s: a header name, or the name of the revalidate secret's field.
+#: include/ExtraHeaders.php:456
+#, php-format
+msgid "Replace the value of %s"
+msgstr ""
+
+#: include/ExtraHeaders.php:471
+msgid "Remove"
+msgstr ""
+
+#: include/ExtraHeaders.php:573
 msgid "the name is already used by another extra header"
 msgstr ""
 
-#: include/ExtraHeaders.php:482
+#: include/ExtraHeaders.php:580
 msgid "its value could not be encrypted"
 msgstr ""
 
 #. translators: 1: a header name. 2: why it was refused.
-#: include/ExtraHeaders.php:488
+#: include/ExtraHeaders.php:586
 #, php-format
 msgid "The extra header “%1$s” was not saved: %2$s."
 msgstr ""
 
-#: include/ExtraHeaders.php:505
+#: include/ExtraHeaders.php:603
 msgid "it is not a valid header name"
 msgstr ""
 
-#: include/ExtraHeaders.php:507
+#: include/ExtraHeaders.php:605
 msgid "the plugin sets that header itself"
 msgstr ""
 
-#: include/ExtraHeaders.php:520
+#: include/ExtraHeaders.php:628
 msgid "its value is empty"
 msgstr ""
 
-#: include/ExtraHeaders.php:522
+#: include/ExtraHeaders.php:630
 msgid "its value holds a line break or a control character"
 msgstr ""
 
 #. translators: 1: number of failed revalidations. 2: number of attempts on record.
-#: include/FailureWindow.php:288
+#: include/FailureWindow.php:297
 #, php-format
 msgid "Next.js Revalidate is not keeping this site up to date — %1$d of the last %2$d revalidations failed. Content is still saved, but the front-end is serving pages which are quietly out of date."
 msgstr ""
 
 #. translators: %s: the cause of the most recent failure.
-#: include/FailureWindow.php:297
+#: include/FailureWindow.php:306
 #, php-format
 msgid "Most recent error: %s."
 msgstr ""
 
-#: include/FailureWindow.php:303
+#: include/FailureWindow.php:312
 msgid "Other errors occurred as well."
 msgstr ""
 
-#: include/FailureWindow.php:308
-#: include/Settings.php:839
-#: include/Settings.php:937
+#: include/FailureWindow.php:317
+#: include/Settings.php:899
+#: include/Settings.php:1020
 msgid "Please contact a site administrator."
 msgstr ""
 
-#: include/FailureWindow.php:319
+#: include/FailureWindow.php:328
 msgid "Check the Next.js Revalidate settings"
 msgstr ""
 
-#: include/FailureWindow.php:428
+#: include/FailureWindow.php:437
 msgid "the front-end could not be reached"
 msgstr ""
 
-#: include/FailureWindow.php:431
+#: include/FailureWindow.php:440
 msgid "the front-end rejected the request — check the secret, or a protection in front of the front-end"
 msgstr ""
 
 #. translators: %s: an HTTP status code, e.g. 500.
-#: include/FailureWindow.php:436
+#: include/FailureWindow.php:445
 #, php-format
 msgid "the front-end answered %s"
 msgstr ""
 
-#: include/LogViewer.php:75
+#: include/LogViewer.php:80
 msgid "Sorry, you are not allowed to read the log of this site."
 msgstr ""
 
-#: include/LogViewer.php:85
-#: include/LogViewer.php:111
+#: include/LogViewer.php:90
+#: include/LogViewer.php:116
 msgid "This page has expired. Reload it to refresh the log."
 msgstr ""
 
-#: include/LogViewer.php:108
+#: include/LogViewer.php:113
 msgid "Live refresh stopped: logging has been switched off."
 msgstr ""
 
-#: include/LogViewer.php:109
+#: include/LogViewer.php:114
 msgid "Live refresh stopped: this page has expired. Reload it to refresh the log."
 msgstr ""
 
-#: include/LogViewer.php:110
+#: include/LogViewer.php:115
 msgid "Live refresh stopped: the log could not be refreshed."
 msgstr ""
 
-#: include/LogViewer.php:112
+#: include/LogViewer.php:117
 msgid "The log could not be refreshed."
 msgstr ""
 
-#: include/LogViewer.php:123
+#: include/LogViewer.php:128
 msgid "Refresh"
 msgstr ""
 
-#: include/LogViewer.php:131
+#: include/LogViewer.php:136
 msgid "Live refresh, every 5 seconds"
 msgstr ""
 
-#: include/LogViewer.php:153
+#: include/LogViewer.php:158
 msgid "Logging has been switched off since this page was loaded, so there is no log to show. Reload the page to see the Debug tab as it is saved."
 msgstr ""
 
 #. translators: %s: the time the log was read, e.g. 14:05:09
-#: include/LogViewer.php:174
+#: include/LogViewer.php:183
 #, php-format
 msgid "Nothing has been logged yet — refreshed %s"
 msgstr ""
 
 #. translators: 1: how many lines are shown, 2: how many lines the log holds, 3: the size of the log, e.g. 1.2 MB, 4: the time the log was read, e.g. 14:05:09
-#: include/LogViewer.php:186
+#: include/LogViewer.php:195
 #, php-format
 msgid "Showing the last %1$s of %2$s line (%3$s) — refreshed %4$s"
 msgid_plural "Showing the last %1$s of %2$s lines (%3$s) — refreshed %4$s"
@@ -230,18 +235,18 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: 1: how many lines are shown, 2: how many of them come from the log, 3: how many from the log archive, 4: the time the log was read, e.g. 14:05:09
-#: include/LogViewer.php:203
+#: include/LogViewer.php:212
 #, php-format
 msgid "Showing the last %1$s line (%2$s in the log, %3$s from the archive) — refreshed %4$s"
 msgid_plural "Showing the last %1$s lines (%2$s in the log, %3$s from the archive) — refreshed %4$s"
 msgstr[0] ""
 msgstr[1] ""
 
-#: include/LogViewer.php:220
+#: include/LogViewer.php:229
 msgid "The log archive ends here, and the log starts below."
 msgstr ""
 
-#: include/LogViewer.php:228
+#: include/LogViewer.php:237
 msgid "The end of the log file"
 msgstr ""
 
@@ -368,144 +373,157 @@ msgstr ""
 msgid "Revalidate all: the revalidation was sent to the front-end."
 msgstr ""
 
-#: include/Settings.php:233
+#: include/Settings.php:242
 msgid "Next.js Revalidate settings"
 msgstr ""
 
-#: include/Settings.php:247
+#: include/Settings.php:256
 msgid "Next.js API"
 msgstr ""
 
-#: include/Settings.php:248
+#: include/Settings.php:257
 msgid "Allow revalidate all"
 msgstr ""
 
-#: include/Settings.php:249
+#: include/Settings.php:258
 msgid "Debug"
 msgstr ""
 
-#: include/Settings.php:250
+#: include/Settings.php:259
 msgid "Probe"
 msgstr ""
 
-#: include/Settings.php:255
+#: include/Settings.php:264
 msgid "NextJS-Revalidate settings tabs"
 msgstr ""
 
-#: include/Settings.php:304
+#: include/Settings.php:313
 msgid "Next.js API config"
 msgstr ""
 
-#: include/Settings.php:315
+#: include/Settings.php:324
 msgid "Revalidate domain"
 msgstr ""
 
-#: include/Settings.php:332
+#: include/Settings.php:341
 msgid "Revalidate path"
 msgstr ""
 
-#: include/Settings.php:339
+#: include/Settings.php:348
 msgid "Optional. The route every revalidation is sent to on the front-end. Leave empty for the default."
 msgstr ""
 
-#: include/Settings.php:348
+#: include/Settings.php:357
+#: include/Settings.php:487
 msgid "Revalidate Secret"
 msgstr ""
 
-#: include/Settings.php:362
+#: include/Settings.php:365
 msgid "Extra headers"
 msgstr ""
 
-#: include/Settings.php:372
+#: include/Settings.php:375
 msgid "Allow revalidate all options"
 msgstr ""
 
-#: include/Settings.php:374
+#: include/Settings.php:377
 msgid "Define which post types offer a revalidate all in the admin bar."
 msgstr ""
 
-#: include/Settings.php:411
+#: include/Settings.php:414
 msgid "All post types"
 msgstr ""
 
-#: include/Settings.php:427
+#: include/Settings.php:430
 msgid "Debug options"
 msgstr ""
 
-#: include/Settings.php:429
+#: include/Settings.php:432
 msgid "Some configuration for easier debug."
 msgstr ""
 
-#: include/Settings.php:441
+#: include/Settings.php:444
 msgid "Enable logs"
 msgstr ""
 
-#: include/Settings.php:451
+#: include/Settings.php:454
 #, php-format
 msgid "Logs will be saved to file located in <code>%s</code>"
 msgstr ""
 
-#: include/Settings.php:462
+#: include/Settings.php:465
 msgid "Log"
 msgstr ""
 
-#: include/Settings.php:518
+#: include/Settings.php:544
 msgid "The revalidate domain was not saved: it must be a web address starting with http:// or https://, such as https://example.com."
 msgstr ""
 
-#: include/Settings.php:543
+#: include/Settings.php:570
 msgid "The revalidate domain was not saved: its credentials are sent as the Authorization extra header, which this save also changes. Do one or the other."
 msgstr ""
 
-#: include/Settings.php:547
+#: include/Settings.php:574
 msgid "The revalidate domain was not saved: its credentials could not be stored, encrypted, as the Authorization extra header."
 msgstr ""
 
-#: include/Settings.php:557
+#: include/Settings.php:584
 msgid "The credentials typed in the revalidate domain replaced the Authorization extra header."
 msgstr ""
 
 #. translators: %s: a list of header names.
-#: include/Settings.php:804
+#: include/Settings.php:866
+#, php-format
+msgid "These extra headers are set by code, and their name or value is empty or not valid: %s. Correct the code, or leave the header out of it."
+msgstr ""
+
+#. translators: %s: a list of header names.
+#: include/Settings.php:868
 #, php-format
 msgid "Next.js Revalidate cannot read the value of these extra headers: %s. Type each value again, or remove the header."
 msgstr ""
 
 #. translators: %s: a list of header names.
-#: include/Settings.php:824
+#: include/Settings.php:893
+#, php-format
+msgid "Next.js Revalidate cannot send these extra headers, which are set by code: %s. Their name or value is empty or not valid. Every revalidation of this site is refused until the code is corrected or leaves them out. Then run a revalidate all: the changes made meanwhile were not sent."
+msgstr ""
+
+#. translators: %s: a list of header names.
+#: include/Settings.php:895
 #, php-format
 msgid "Next.js Revalidate cannot read the value of these extra headers: %s. Every revalidation of this site is refused until each is typed again or removed. Then run a revalidate all: the changes made meanwhile were not sent."
 msgstr ""
 
-#: include/Settings.php:835
-#: include/Settings.php:933
+#: include/Settings.php:907
+#: include/Settings.php:1016
 msgid "Configure Next.js Revalidate"
 msgstr ""
 
-#: include/Settings.php:870
+#: include/Settings.php:953
 msgid "Next.js Revalidate is not configured for this site: the revalidate domain and secret are both required before anything can be revalidated."
 msgstr ""
 
-#: include/Settings.php:915
+#: include/Settings.php:998
 msgid "its revalidate domain and secret are missing"
 msgstr ""
 
-#: include/Settings.php:916
+#: include/Settings.php:999
 msgid "its revalidate domain is missing"
 msgstr ""
 
-#: include/Settings.php:917
+#: include/Settings.php:1000
 msgid "its secret is missing"
 msgstr ""
 
 #. translators: %s: which of the two required settings are missing.
-#: include/Settings.php:922
+#: include/Settings.php:1005
 #, php-format
 msgid "Next.js Revalidate is not configured for this site — %s. Content is still saved, but every revalidation is refused: the front-end is never asked to rebuild its pages."
 msgstr ""
 
 #. translators: %s: number of sites on the network.
-#: include/Settings.php:979
+#: include/Settings.php:1062
 #, php-format
 msgid "Next.js Revalidate cannot migrate the %s sites of this network in a single request, and it does not migrate some of them and leave the rest running new code over old data. Open the admin of each site once instead — a site migrates itself the first time somebody does."
 msgstr ""

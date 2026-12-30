@@ -570,7 +570,7 @@ class Settings extends Base implements Hookable {
 			$problem = __( 'The revalidate domain was not saved: its credentials are sent as the Authorization extra header, which this save also changes. Do one or the other.', 'nextjs-revalidate' );
 		}
 		else {
-			$replaced = ExtraHeaders::store_basic_auth( $token, true );
+			$replaced = ExtraHeaders::store_basic_auth( $token );
 			if ( null === $replaced ) $problem = __( 'The revalidate domain was not saved: its credentials could not be stored, encrypted, as the Authorization extra header.', 'nextjs-revalidate' );
 		}
 
@@ -837,7 +837,8 @@ class Settings extends Base implements Hookable {
 	}
 
 	/**
-	 * The extra headers whose value cannot be decrypted.
+	 * The extra headers that cannot be sent: a value that cannot be decrypted,
+	 * or one supplied by code that no header can have.
 	 *
 	 * @return string[] Header names.
 	 */
@@ -860,11 +861,52 @@ class Settings extends Base implements Hookable {
 		return new \WP_Error(
 			'unreadable_headers',
 			sprintf(
-				/* translators: %s: a list of header names. */
-				__( 'Next.js Revalidate cannot read the value of these extra headers: %s. Type each value again, or remove the header.', 'nextjs-revalidate' ),
+				ExtraHeaders::supplied_by_code()
+					/* translators: %s: a list of header names. */
+					? __( 'These extra headers are set by code, and their name or value is empty or not valid: %s. Correct the code, or leave the header out of it.', 'nextjs-revalidate' )
+					/* translators: %s: a list of header names. */
+					: __( 'Next.js Revalidate cannot read the value of these extra headers: %s. Type each value again, or remove the header.', 'nextjs-revalidate' ),
 				implode( ', ', $unreadable )
 			)
 		);
+	}
+
+	/**
+	 * What there is to say about an unreadable header to whoever is reading, if
+	 * anything: that it stops this site's revalidations, and which it is.
+	 *
+	 * Unescaped, and in the shape of `FailureWindow::get_degraded_notice()`,
+	 * which hands it to a block editor screen: core hides `admin_notices` there.
+	 *
+	 * @return array{message: string, action_label: string, action_url: string}|null
+	 */
+	public function get_unreadable_headers_notice() {
+		$can_configure = current_user_can( 'manage_options' );
+		if ( ! $can_configure && ! current_user_can( 'edit_posts' ) ) return null;
+
+		$unreadable = $this->unreadable_headers();
+		if ( empty( $unreadable ) ) return null;
+
+		$message = sprintf(
+			ExtraHeaders::supplied_by_code()
+				/* translators: %s: a list of header names. */
+				? __( 'Next.js Revalidate cannot send these extra headers, which are set by code: %s. Their name or value is empty or not valid. Every revalidation of this site is refused until the code is corrected or leaves them out. Then run a revalidate all: the changes made meanwhile were not sent.', 'nextjs-revalidate' )
+				/* translators: %s: a list of header names. */
+				: __( 'Next.js Revalidate cannot read the value of these extra headers: %s. Every revalidation of this site is refused until each is typed again or removed. Then run a revalidate all: the changes made meanwhile were not sent.', 'nextjs-revalidate' ),
+			implode( ', ', $unreadable )
+		);
+
+		if ( ! $can_configure ) $message .= ' ' . __( 'Please contact a site administrator.', 'nextjs-revalidate' );
+
+		// Nothing to link to from the screen the link would lead to.
+		$on_settings_page = ( isset($_GET['page']) && $_GET['page'] === self::PAGE_NAME );
+		$links            = $can_configure && ! $on_settings_page;
+
+		return [
+			'message'      => $message,
+			'action_label' => $links ? __( 'Configure Next.js Revalidate', 'nextjs-revalidate' ) : '',
+			'action_url'   => $links ? admin_url( 'options-general.php?page=' . self::PAGE_NAME ) : '',
+		];
 	}
 
 	/**
@@ -872,31 +914,12 @@ class Settings extends Base implements Hookable {
 	 * site's revalidations, and which.
 	 */
 	public function unreadable_headers_notice() {
-		$can_configure = current_user_can( 'manage_options' );
-		if ( ! $can_configure && ! current_user_can( 'edit_posts' ) ) return;
+		$notice = $this->get_unreadable_headers_notice();
+		if ( null === $notice ) return;
 
-		$unreadable = $this->unreadable_headers();
-		if ( empty( $unreadable ) ) return;
-
-		$message = esc_html(
-			sprintf(
-				/* translators: %s: a list of header names. */
-				__( 'Next.js Revalidate cannot read the value of these extra headers: %s. Every revalidation of this site is refused until each is typed again or removed. Then run a revalidate all: the changes made meanwhile were not sent.', 'nextjs-revalidate' ),
-				implode( ', ', $unreadable )
-			)
-		);
-
-		$on_settings_page = ( isset($_GET['page']) && $_GET['page'] === self::PAGE_NAME );
-
-		if ( $can_configure && ! $on_settings_page ) {
-			$message .= sprintf(
-				' <a href="%s">%s</a>',
-				esc_url( admin_url( 'options-general.php?page=' . self::PAGE_NAME ) ),
-				esc_html__( 'Configure Next.js Revalidate', 'nextjs-revalidate' )
-			);
-		}
-		elseif ( ! $can_configure ) {
-			$message .= ' ' . esc_html__( 'Please contact a site administrator.', 'nextjs-revalidate' );
+		$message = esc_html( $notice['message'] );
+		if ( '' !== $notice['action_url'] ) {
+			$message .= sprintf( ' <a href="%s">%s</a>', esc_url( $notice['action_url'] ), esc_html( $notice['action_label'] ) );
 		}
 
 		printf( '<div class="notice notice-error nextjs-revalidate-unreadable-headers__notice"><p>%s</p></div>', $message );
@@ -1090,6 +1113,11 @@ class Settings extends Base implements Hookable {
 		// would never fire for anybody. See `backfill_db_version()`.
 		$this->split_legacy_url();
 
+		// Extra headers written outside the admin, where nothing encrypts them.
+		// Guarded on the data, and not a migration of any one release: a WP-CLI
+		// write can leave a clear value at any time (ADR 0045).
+		ExtraHeaders::encrypt_clear_values();
+
 		// 2.2.0 — basic-auth credentials left the domain for the `Authorization`
 		// extra header (ADR 0045). Guarded on the data, as the two steps of
 		// 2.0.0 below are, so a site it could not migrate is tried again.
@@ -1272,8 +1300,13 @@ class Settings extends Base implements Hookable {
 
 	/**
 	 * Turn the credentials of a stored domain into the `Authorization` extra
-	 * header, and strip them from the domain. The request sent is the same: an
-	 * `Authorization` the site already holds was winning over them, and is kept.
+	 * header, and strip them from the domain.
+	 *
+	 * They replace an `Authorization` the site already holds, as credentials typed
+	 * into the settings screen do. A save here never leaves any in the domain, so
+	 * ones found beside that header were put there later: by an operator who
+	 * rolled back to 2.1, which sends the domain's and ignores the header, or by
+	 * WP-CLI. Keeping the header would drop the only working credentials.
 	 *
 	 * When the header cannot be stored, the credentials stay in the domain,
 	 * where they still work, and the next admin request tries again.
@@ -1293,7 +1326,7 @@ class Settings extends Base implements Hookable {
 		if ( '' === ExtraHeaders::credentials( $domain ) ) return;
 
 		$token = ExtraHeaders::basic_auth( $domain );
-		if ( '' !== $token && null === ExtraHeaders::store_basic_auth( $token, false ) ) return;
+		if ( '' !== $token && null === ExtraHeaders::store_basic_auth( $token ) ) return;
 
 		update_option( self::SETTINGS_DOMAIN_NAME, ExtraHeaders::without_credentials( $domain ) );
 	}

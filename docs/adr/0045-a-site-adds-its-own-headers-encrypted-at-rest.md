@@ -80,3 +80,23 @@ domain again.
 **Code can still supply the headers**, through WordPress's own `pre_option_` filter.
 Such values are in clear, so a read has to tell them from encrypted ones. The
 plugin itself never writes one.
+
+## Amended before v2.2.0 was released
+
+**A value in clear is encrypted on the next admin request.** The settings, and so
+the encryption, are registered on `admin_init`. A write from WP-CLI, cron or a
+REST request skips it, and left the value in clear for good.
+
+**A header code supplies with an empty or invalid name or value is an unreadable
+header.** It used to be left out of the request in silence: an environment
+variable that was not set gave the unexplained 401 this record set out to avoid.
+A header reserved for the plugin is still ignored.
+
+**Credentials found in the domain by the upgrade replace a stored
+`Authorization`**, as typed ones do. Keeping the stored one assumed it was the one
+being sent. After a rollback it is not: 2.1 sends the domain's credentials, so
+upgrading again threw away the ones in use.
+
+**A block editor screen is handed the unreadable header notice**, because core
+hides `admin_notices` there. The degraded notice yields to it everywhere: a refusal
+never enters the failure window, so what that says is out of date.

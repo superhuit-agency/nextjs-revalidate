@@ -80,6 +80,9 @@ When a value cannot be decrypted — the key changed, or the database came from
 another site — **every revalidation is refused**, probes included, and a notice
 names the headers to type again. Run a revalidate all afterwards.
 
+A value written with WP-CLI, or by code that runs outside the admin, is stored in
+clear until the next admin request, which encrypts it.
+
 Code can supply the headers instead, as a `name => value` array in clear, through
 WordPress's own filter. The settings screen then lists the names, and nothing is
 written to the database. A domain with credentials cannot be saved while code
@@ -91,8 +94,13 @@ add_filter( 'pre_option_nextjs_revalidate-extra_headers', function () {
 } );
 ```
 
+When a value supplied this way is empty or invalid, such as an environment
+variable that is not set, every revalidation is refused, as above, and the notice
+names the header. Leave the header out of the array where it is not needed.
+
 Rolling back to 2.1 loses basic auth until the credentials are typed into the
-revalidate domain again.
+revalidate domain again. Upgrading again moves those into the header, in place of
+the one it held.
 
 ## The front-end contract
 

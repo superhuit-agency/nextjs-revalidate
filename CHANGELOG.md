@@ -4,7 +4,7 @@ What changed in each release of Next.js Revalidate, newest first, and what a
 site has to do about it. Releases before 2.0.0 are listed in the changelog of
 [`readme.txt`](readme.txt).
 
-## Unreleased
+## 2.2.0
 
 Contract version **2**, unchanged.
 
@@ -22,7 +22,8 @@ Contract version **2**, unchanged.
   every request to the front-end, probes and followed redirects included, so a
   front-end behind Vercel Deployment Protection, Cloudflare Access or a proxy can
   be revalidated without code. Values are encrypted in the database and never
-  shown again
+  shown again. A value that cannot be read refuses every revalidation, and a
+  notice, in the block editor too, names the header
   ([ADR 0045](docs/adr/0045-a-site-adds-its-own-headers-encrypted-at-rest.md),
   #228).
 - **Added:** the `nextjs_revalidate_routing_setting_options` filter, with which a

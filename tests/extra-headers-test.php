@@ -304,6 +304,19 @@ $html = screen();
 check( false === strpos( $html, 'n3ver-shown' ) && false === strpos( $html, $GLOBALS['options'][ HEADERS ]['X-Token']['encrypted'] ), 'the screen holds neither the value nor its ciphertext' );
 check( false !== strpos( $html, 'X-Token' ) && false !== strpos( $html, 'value saved' ) && false !== strpos( $html, '[remove]' ), 'it shows the name, "value saved" and a remove box' );
 check( false !== strpos( $html, 'WordPress salts' ), 'and says the values depend on the salts' );
+check( 1 === preg_match( '#<p [^>]*hidden><button type="button"[^>]* data-next-index="3">Add header</button>#', $html ), 'it has a hidden button to add a row, starting after the last index rendered' );
+check( 1 === preg_match( '#<template[^>]*><tr>.*\[__i__\]\[name\].*\[__i__\]\[value\].*</tr></template>#', $html ), 'and the row that button appends, in a template' );
+
+// Rows the button added, whatever their indexes: a removed row leaves a gap.
+site();
+form( [
+	0  => add_row( 'X-One', '1' ),
+	1  => add_row( '', '' ),
+	4  => add_row( 'X-Two', '2' ),
+	7  => add_row( 'X-Three', '3' ),
+	12 => add_row( 'X-Four', '4' ),
+] );
+check( [ 'X-One' => '1', 'X-Two' => '2', 'X-Three' => '3', 'X-Four' => '4' ] === read() && [] === $GLOBALS['errors'], 'a save stores any number of new rows, and ignores an empty one' );
 
 // What is sent
 // ====
@@ -440,6 +453,27 @@ $GLOBALS['salt_fails'] = false;
 $settings->migrate_db();
 check( 'https://front-end.test' === get_option( DOMAIN ) && $basic === read(), 'and loses them on a later request' );
 
+// A rollback to 2.1 sends the domain's credentials and ignores the header, so
+// the ones typed there since are the ones in use.
+site();
+update_option( DOMAIN, 'https://runbook:old@front-end.test' );
+$GLOBALS['options'][ DOMAIN ] = $legacy;
+$settings->migrate_db();
+check( 'https://front-end.test' === get_option( DOMAIN ) && $basic === read(), 'upgrading again after a rollback keeps the credentials typed since, not the older header' );
+
+// A write that skipped the sanitize callback, as one from WP-CLI does.
+site( [ HEADERS => [ 'X-Cli' => 'cl3ar', 'X-Bad' => "cl3ar\n" ] ] );
+$GLOBALS['salt_fails'] = true;
+$settings->migrate_db();
+check( 'cl3ar' === $GLOBALS['options'][ HEADERS ]['X-Cli'], 'with encryption failing, a value in clear is left as it is' );
+$GLOBALS['salt_fails'] = false;
+$settings->migrate_db();
+check( ! stored_holds( 'cl3ar' ) && [ 'X-Cli' => 'cl3ar' ] === read(), 'the next admin request encrypts every value left in clear' );
+check( [ 'X-Bad' ] === $settings->unreadable_headers() && [] === $GLOBALS['errors'], 'and one no header can have is named' );
+$row = $GLOBALS['options'][ HEADERS ];
+$settings->migrate_db();
+check( $row === $GLOBALS['options'][ HEADERS ], 'a row with nothing in clear is not written again' );
+
 // Headers supplied by code
 // ====
 
@@ -450,6 +484,7 @@ $GLOBALS['pre'][ HEADERS ] = [ 'X-Code' => 'fr0m-code', 'Content-Type' => 'text/
 probe();
 check( [ 'X-Code' => 'fr0m-code' ] + BEARER === $GLOBALS['posts'][0][1], 'code supplies headers in clear, and never one of the plugin\'s' );
 check( false === strpos( screen(), 'fr0m-code' ), 'the screen does not show their values' );
+check( false === strpos( screen(), 'Add header' ) && false === strpos( screen(), '<template' ), 'and offers no row to add' );
 update_option( HEADERS, null );
 check( $row === $GLOBALS['options'][ HEADERS ] && ! stored_holds( 'fr0m-code' ), 'and a save writes none of them' );
 
@@ -457,6 +492,16 @@ site( [ DOMAIN => $legacy ] );
 $GLOBALS['pre'][ HEADERS ] = [ 'X-Code' => 'fr0m-code' ];
 $settings->migrate_db();
 check( $legacy === get_option( DOMAIN ) && ! stored_holds( 'fr0m-code' ), 'the upgrade keeps the credentials a supplied list would hide' );
+
+foreach ( [ 'an unset variable' => false, 'null' => null, 'an empty value' => '', 'a value ending in a line break' => "t0ken\n" ] as $what => $value ) {
+	site();
+	$GLOBALS['pre'][ HEADERS ] = [ 'X-Code' => 'fr0m-code', 'X-Unset' => $value ];
+	deliver();
+	$outcome = probe();
+	check( [] === $GLOBALS['posts'] && 'unreadable_headers' === $outcome->get_error_code(), "$what supplied by code refuses the revalidation" );
+	check( false !== strpos( $outcome->get_error_message(), 'set by code' ) && false !== strpos( $outcome->get_error_message(), 'X-Unset' ) && false === strpos( $outcome->get_error_message(), 'X-Code' ), "$what: the refusal names that header alone, and the code" );
+	check( false !== strpos( screen(), 'X-Unset' ), "$what: the screen still lists the header" );
+}
 
 // An unreadable header
 // ====
