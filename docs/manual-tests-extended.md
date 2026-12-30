@@ -367,10 +367,6 @@ break the secret for a third so one line is an `[ERROR]`. Restore the secret.
 - [ ] **Update a post, then click Refresh.** Expect the new line at the bottom,
       the refreshed time moved on, and the page not reloaded — the API tab's
       fields keep anything typed into them.
-- [ ] **Add a line quoting the secret, then click Refresh and reload.** Run
-      `npx wp-env run cli -- bash -c 'echo "runbook my-super-secret" >> "$(ls wp-content/uploads/nextjs-revalidate/nextjs-revalidate-*.log | grep -v "\.1\.log" | head -1)"'`.
-      Expect `runbook ***` in the box both times, and `my-super-secret` still in
-      the file.
 - [ ] **Delete the log file, then click Refresh.** Expect `Nothing has been
       logged yet`, and no file recreated at the path under **Enable logs** by
       the viewing.

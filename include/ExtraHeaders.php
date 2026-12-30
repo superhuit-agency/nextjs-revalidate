@@ -391,7 +391,7 @@ class ExtraHeaders {
 			esc_html( $status ),
 			esc_attr( $field ),
 			esc_attr__( 'Replace value', 'nextjs-revalidate' ),
-			/* translators: %s: a header name. */
+			/* translators: %s: a header name, or the name of the revalidate secret's field. */
 			esc_attr( sprintf( __( 'Replace the value of %s', 'nextjs-revalidate' ), $label ) ),
 			'' === $id ? '' : ' id="' . esc_attr( $id ) . '"'
 		);
