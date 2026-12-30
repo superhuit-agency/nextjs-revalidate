@@ -333,18 +333,13 @@ class ExtraHeaders {
 				? __( 'value cannot be read, type it again', 'nextjs-revalidate' )
 				: __( 'value saved', 'nextjs-revalidate' );
 
-			printf(
-				'<tr><td><code>%2$s</code><input type="hidden" name="%1$s[original]" value="%2$s" /></td>'
-				. '<td><span class="description">%3$s</span><br /><input type="password" name="%1$s[value]" value="" autocomplete="new-password" class="regular-text code" placeholder="%4$s" aria-label="%5$s" /></td>'
-				. '<td><label><input type="checkbox" name="%1$s[remove]" value="1" /> %6$s</label></td></tr>',
-				esc_attr( $field . '[' . $i++ . ']' ),
-				esc_attr( $name ),
-				esc_html( $status ),
-				esc_attr__( 'Replace value', 'nextjs-revalidate' ),
-				/* translators: %s: a header name. */
-				esc_attr( sprintf( __( 'Replace the value of %s', 'nextjs-revalidate' ), $name ) ),
-				esc_html__( 'Remove', 'nextjs-revalidate' )
-			);
+			$row = $field . '[' . $i++ . ']';
+
+			printf( '<tr><td><code>%2$s</code><input type="hidden" name="%1$s[original]" value="%2$s" /></td><td>', esc_attr( $row ), esc_attr( $name ) );
+			self::render_saved_value( $row, $status, $name );
+			echo '</td><td>';
+			self::render_remove( $row );
+			echo '</td></tr>';
 		}
 
 		for ( $blank = 0; $blank < self::BLANK_ROWS; $blank++ ) {
@@ -378,6 +373,42 @@ class ExtraHeaders {
 				)
 			);
 		}
+	}
+
+	/**
+	 * A saved value, as the settings screen offers it for replacing: that there
+	 * is one, and an empty input. Shared with the revalidate secret's field.
+	 *
+	 * @param string $field  The name the input's `[value]` is posted under.
+	 * @param string $status What is said about the saved value.
+	 * @param string $label  What the value is of.
+	 * @param string $id     The input's id, or '' for none.
+	 * @return void
+	 */
+	public static function render_saved_value( $field, $status, $label, $id = '' ) {
+		printf(
+			'<span class="description">%1$s</span><br /><input type="password"%5$s name="%2$s[value]" value="" autocomplete="new-password" class="regular-text code" placeholder="%3$s" aria-label="%4$s" />',
+			esc_html( $status ),
+			esc_attr( $field ),
+			esc_attr__( 'Replace value', 'nextjs-revalidate' ),
+			/* translators: %s: a header name. */
+			esc_attr( sprintf( __( 'Replace the value of %s', 'nextjs-revalidate' ), $label ) ),
+			'' === $id ? '' : ' id="' . esc_attr( $id ) . '"'
+		);
+	}
+
+	/**
+	 * The control that removes a saved value.
+	 *
+	 * @param string $field The name the checkbox's `[remove]` is posted under.
+	 * @return void
+	 */
+	public static function render_remove( $field ) {
+		printf(
+			'<label><input type="checkbox" name="%1$s[remove]" value="1" /> %2$s</label>',
+			esc_attr( $field ),
+			esc_html__( 'Remove', 'nextjs-revalidate' )
+		);
 	}
 
 	/**

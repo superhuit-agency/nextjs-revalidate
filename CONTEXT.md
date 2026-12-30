@@ -467,9 +467,14 @@ is allowed to come out garbled.
 > revalidation queue still sent v1's `GET`, and is a harmless no-op now that
 > nothing does (ADR 0023, amended).
 
-A property of messages *leaving the transport*, never a property of the **log
-file**: a redaction says nothing about what a file already holds, or about who
-can read it.
+The **log viewer** puts every line it shows through the same redaction, with the
+values configured now, so that neither the secret nor a header value reaches the
+browser (ADR 0045).
+
+A property of messages *leaving the transport* and of the lines the log viewer
+shows, never a property of the **log file**: a redaction changes nothing a file
+holds, so a value since replaced can still appear in an old line, and it says
+nothing about who can read the file.
 _Avoid_: Sanitising — reserved for WordPress's own input functions; masking,
 scrubbing, filtering.
 

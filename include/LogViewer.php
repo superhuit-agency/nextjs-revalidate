@@ -3,6 +3,7 @@
 namespace NextJsRevalidate;
 
 use NextJsRevalidate\Interfaces\Hookable;
+use NextJsRevalidate\Traits\FrontEndRequest;
 
 // Exit if accessed directly.
 defined( 'ABSPATH' ) or die( 'Cheatin&#8217; uh?' );
@@ -21,11 +22,15 @@ defined( 'ABSPATH' ) or die( 'Cheatin&#8217; uh?' );
  * creates no file, no directory, no guard and no suffix. Only `Logger::log()`
  * does that (ADR 0024).
  *
- * Nothing is redacted on the way out. Whoever passes `manage_options` can read
- * the secret on the Next.js API tab already, and lines written before redaction
- * existed are shown as they were written.
+ * The lines shown are redacted, as a transport message is: the current secret
+ * and the current extra header values are never sent to the browser (ADR 0045).
+ * The log file and the log archive are left as they are, so a value since
+ * replaced can still appear in an old line.
  */
 class LogViewer implements Hookable {
+
+	// For the redaction alone: the viewer sends nothing.
+	use FrontEndRequest;
 
 	/**
 	 * The `wp_ajax_` action the refresh asks, and the nonce action it carries.
@@ -157,6 +162,10 @@ class LogViewer implements Hookable {
 		$refreshed = wp_date( 'H:i:s' );
 		$tail      = self::tail();
 
+		$settings  = \NextJsRevalidate::init()->settings;
+		$sensitive = array_merge( [ $settings->secret ], self::sensitive_values( $settings->extra_headers ) );
+		$line      = function ( $text ) use ( $sensitive ) { return self::line( $text, $sensitive ); };
+
 		$log     = null === $tail['log'] ? [] : $tail['log']['lines'];
 		$archive = null === $tail['archive'] ? [] : $tail['archive']['lines'];
 
@@ -195,7 +204,7 @@ class LogViewer implements Hookable {
 				$refreshed
 			);
 
-			$lines = array_map( [ self::class, 'line' ], $log );
+			$lines = array_map( $line, $log );
 		} else {
 			// Topped up from the archive: where each part comes from.
 			$status = sprintf(
@@ -214,12 +223,12 @@ class LogViewer implements Hookable {
 
 			// A block of its own, so no newline sits either side of it: one
 			// would show as an empty line in the box.
-			$lines = implode( "\n", array_map( [ self::class, 'line' ], $archive ) )
+			$lines = implode( "\n", array_map( $line, $archive ) )
 				. sprintf(
 					'<span class="njr-log-viewer__separator" role="separator">%s</span>',
 					esc_html__( 'The log archive ends here, and the log starts below.', 'nextjs-revalidate' )
 				)
-				. implode( "\n", array_map( [ self::class, 'line' ], $log ) );
+				. implode( "\n", array_map( $line, $log ) );
 		}
 
 		return sprintf(
@@ -258,19 +267,20 @@ class LogViewer implements Hookable {
 	}
 
 	/**
-	 * One line of the log, escaped, and tinted when it is an error.
+	 * One line of the log, redacted and escaped, and tinted when it is an error.
 	 *
 	 * Escaped exactly as written, rather than through `esc_html()`: that one
 	 * leaves an entity already in the line alone — a logged `&amp;` would read
 	 * as `&` — and empties a whole line holding a byte that is not UTF-8,
 	 * where this shows the line with that byte replaced.
 	 *
-	 * @param string $line
+	 * @param string   $line
+	 * @param string[] $sensitive What no line may show.
 	 *
 	 * @return string HTML.
 	 */
-	private static function line( $line ) {
-		$escaped = htmlspecialchars( $line, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' );
+	private static function line( $line, array $sensitive ) {
+		$escaped = htmlspecialchars( self::redact_secret( $line, $sensitive ), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' );
 
 		return false !== strpos( $line, "\t[ERROR]\t" )
 			? '<span class="njr-log-viewer__error">' . $escaped . '</span>'

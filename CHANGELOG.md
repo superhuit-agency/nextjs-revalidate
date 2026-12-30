@@ -20,6 +20,12 @@ Contract version **2**, unchanged.
   The request sent is the same.
 - **Changed:** the warning for a 401 or 403 names both causes, the secret and a
   protection in front of the front-end.
+- **Changed:** the saved revalidate secret is no longer sent back to the settings
+  screen. A blank field keeps it, and a **Remove** control clears it. The log
+  viewer redacts it and the extra header values; the log file is unchanged.
+  WordPress's All Settings screen (`/wp-admin/options.php`) still shows the
+  secret, to administrators on a single site and to super admins on a network
+  (#229).
 - **Act on it:** rolling back to 2.1 loses basic auth until the credentials are
   typed into the revalidate domain again. On a site whose salts change, define
   `NEXTJS_REVALIDATE_ENCRYPTION_KEY` in `wp-config.php`.

@@ -98,6 +98,11 @@ published page.
 - [ ] **Tick Remove on that row, save, and restore the path to `/revalidate`.**
       Expect the notice gone and a probe to succeed.
 
+- [ ] **With the seeded secret saved, save the Next.js API tab without typing
+      one.** View the page's source: expect no `my-super-secret`, and the field
+      still reading "value saved". Then probe `/runbook-post/`: expect the
+      success notice — the blank field kept the secret.
+
 ## B. The probe
 
 Precondition: spine state, with the seeded API settings — section A restores
@@ -137,7 +142,7 @@ them at its end, so run this after it or check the Next.js API tab first.
       `wp option get nextjs_revalidate-failure_window` to still answer "could
       not be found", and no degraded notice anywhere: a probe is never
       evidence, so this button can neither trip its own alarm nor silence it.
-- [ ] **Clear the secret, save, and probe.** Expect an error notice "Nothing was
+- [ ] **Tick Remove beside the secret, save, and probe.** Expect an error notice "Nothing was
       sent for http://localhost:8080/runbook-post/. Next.js Revalidate is not
       configured for this site…", a `🔎 Probe: ⛔ Refused` line in the log, and
       **nothing at all** in the revalidate server console.
@@ -271,7 +276,7 @@ menu save reports one `menu` change.
       `{"subject":"menu","id":N,"locations":[…]}` with the same N, its
       `locations` naming `primary` and `footer`, and
       `✅ Revalidated 1 change (menu)` in the log.
-- [ ] **Clear the secret, save, and save the menu again.** Expect
+- [ ] **Tick Remove beside the secret, save, and save the menu again.** Expect
       `⛔ Refused a menu change — site not configured (missing: secret)` in the
       log and **no** request in the console. Restore the secret, then
       `npx wp-env run cli -- rm wp-content/mu-plugins/njr-runbook-menus.php`.
@@ -305,7 +310,7 @@ The oracle here is the **revalidate server console**: an FSE change is a
 - [ ] **Save a classic menu** (Appearance → Menus). Expect a `menu` change
       and **no** templates change. Menu items are fetched at request time by
       the front-end and are deliberately not in the snapshot.
-- [ ] **Clear the secret, save, and edit a template part.** Expect
+- [ ] **Tick Remove beside the secret, save, and edit a template part.** Expect
       `⛔ Refused a templates change — site not configured (missing: secret)` in
       the log and **no** request in the console. Restore the secret.
 
@@ -362,6 +367,10 @@ break the secret for a third so one line is an `[ERROR]`. Restore the secret.
 - [ ] **Update a post, then click Refresh.** Expect the new line at the bottom,
       the refreshed time moved on, and the page not reloaded — the API tab's
       fields keep anything typed into them.
+- [ ] **Add a line quoting the secret, then click Refresh and reload.** Run
+      `npx wp-env run cli -- bash -c 'echo "runbook my-super-secret" >> "$(ls wp-content/uploads/nextjs-revalidate/nextjs-revalidate-*.log | grep -v "\.1\.log" | head -1)"'`.
+      Expect `runbook ***` in the box both times, and `my-super-secret` still in
+      the file.
 - [ ] **Delete the log file, then click Refresh.** Expect `Nothing has been
       logged yet`, and no file recreated at the path under **Enable logs** by
       the viewing.
@@ -416,7 +425,8 @@ holding a few lines.
 Create a subscriber once:
 `npx wp-env run cli wp user create sub sub@example.com --role=subscriber --user_pass=sub`
 
-- [ ] **Clear the secret, then load wp-admin as the subscriber.** Expect **no**
+- [ ] **Tick Remove beside the secret and save, then load wp-admin as the
+      subscriber.** Expect **no**
       unconfigured notice — it is shown only to users who can edit posts or
       manage options.
 - [ ] **Break the secret, fail three times, then load wp-admin as the
