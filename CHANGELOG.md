@@ -25,11 +25,22 @@ Contract version **2**, unchanged.
   shown again
   ([ADR 0045](docs/adr/0045-a-site-adds-its-own-headers-encrypted-at-rest.md),
   #228).
+- **Added:** the `nextjs_revalidate_routing_setting_options` filter, with which a
+  site names its own **routing settings**, such as `woocommerce_permalinks`, so
+  that changing one reports a revalidate all, or removes one of WordPress's
+  ([ADR 0044](docs/adr/0044-a-routing-setting-reports-a-revalidate-all.md),
+  #223).
 - **Changed:** basic-auth credentials leave the **revalidate domain**. The
   upgrade, and any later save, turn them into an `Authorization` extra header.
   The request sent is the same.
 - **Changed:** the warning for a 401 or 403 names both causes, the secret and a
   protection in front of the front-end.
+- **Changed:** the saved revalidate secret is no longer sent back to the settings
+  screen. A blank field keeps it, and a **Remove** control clears it. The log
+  viewer redacts it and the extra header values; the log file is unchanged.
+  WordPress's All Settings screen (`/wp-admin/options.php`) still shows the
+  secret, to administrators on a single site and to super admins on a network
+  (#229).
 - **Act on it:** rolling back to 2.1 loses basic auth until the credentials are
   typed into the revalidate domain again. On a site whose salts change, define
   `NEXTJS_REVALIDATE_ENCRYPTION_KEY` in `wp-config.php`.

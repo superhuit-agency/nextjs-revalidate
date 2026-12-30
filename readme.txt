@@ -56,6 +56,12 @@ Sites upgrading from 1.6.x had a single, fully-qualified revalidate URL. It is
 split into a domain and a path automatically on the first admin request after
 the upgrade, custom paths and all.
 
+The saved secret is never sent back to the settings screen: leave its field
+empty to keep it, or tick Remove to clear it. The log viewer shows it, and the
+extra header values, as `***`. WordPress's own All Settings screen
+(`/wp-admin/options.php`) still shows the secret, to administrators on a single
+site and to super admins on a network.
+
 **Upgrading from 1.x changes the request the front-end receives.** Deploy 2.0
 together with the matching change to the Next.js route; see the 2.0.0 changelog
 below.
@@ -193,6 +199,9 @@ add_filter( 'nextjs_revalidate_log_max_size', function( $bytes ) {
   `nextjs_revalidate_should_revalidate_redirect` now receives this change, as
   that filter is not asked about it. To drop it, return `false` from
   `nextjs_revalidate_change` when `$change['subject']` is `redirects`.
+* Added: the `nextjs_revalidate_routing_setting_options` filter, with which a
+  site names its own options that move paths, such as `woocommerce_permalinks`,
+  so changing one revalidates the whole site, or removes one of WordPress's.
 * Added: extra headers, a list of names and values sent with every request to the
   front-end, encrypted in the database, so a front-end behind Vercel Deployment
   Protection, Cloudflare Access or a proxy can be revalidated without code.
@@ -201,6 +210,11 @@ add_filter( 'nextjs_revalidate_log_max_size', function( $bytes ) {
   sent is the same.
 * Changed: the warning for a 401 or 403 names both causes, the secret and a
   protection in front of the front-end.
+* Changed: the saved revalidate secret is no longer sent back to the settings
+  screen. A blank field keeps it, and a Remove control clears it. The log viewer
+  redacts it and the extra header values. WordPress's All Settings screen
+  (`/wp-admin/options.php`) still shows it to administrators (super admins on a
+  network).
 * Act on it: rolling back to 2.1 loses basic auth until the credentials are typed
   into the revalidate domain again. On a site whose salts change, define
   `NEXTJS_REVALIDATE_ENCRYPTION_KEY` in `wp-config.php`.

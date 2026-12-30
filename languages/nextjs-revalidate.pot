@@ -76,7 +76,7 @@ msgstr ""
 msgid "Replace value"
 msgstr ""
 
-#. translators: %s: a header name.
+#. translators: %s: a header name, or the name of the revalidate secret's field.
 #: include/ExtraHeaders.php:345
 #, php-format
 msgid "Replace the value of %s"

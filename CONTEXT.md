@@ -46,10 +46,11 @@ _Avoid_: Setting — the plugin's own configuration; option — a storage primit
 and a language is not one.
 
 **Routing setting**:
-A value held once for the whole site, by WordPress or by an **integration**, that
-decides which content lives at which path: the permalink structure, the category
-and tag bases, the front page and the posts page, the posts per page, and a
-language's prefix. A change to any of them can move every path on the site.
+A value held once for the whole site, by WordPress, by an **integration** or by a
+plugin or theme the site names it for, that decides which content lives at which
+path: the permalink structure, the category and tag bases, the front page and the
+posts page, the posts per page, a language's prefix, a shop's product base. A
+change to any of them can move every path on the site.
 _Avoid_: Permalink setting — the front page and the posts per page are not
 permalinks; site setting — that is what the front-end renders, not where.
 
@@ -474,9 +475,14 @@ is allowed to come out garbled.
 > revalidation queue still sent v1's `GET`, and is a harmless no-op now that
 > nothing does (ADR 0023, amended).
 
-A property of messages *leaving the transport*, never a property of the **log
-file**: a redaction says nothing about what a file already holds, or about who
-can read it.
+The **log viewer** puts every line it shows through the same redaction, with the
+values configured now, so that neither the secret nor a header value reaches the
+browser (ADR 0045).
+
+A property of messages *leaving the transport* and of the lines the log viewer
+shows, never a property of the **log file**: a redaction changes nothing a file
+holds, so a value since replaced can still appear in an old line, and it says
+nothing about who can read the file.
 _Avoid_: Sanitising — reserved for WordPress's own input functions; masking,
 scrubbing, filtering.
 

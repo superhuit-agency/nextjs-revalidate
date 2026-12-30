@@ -92,7 +92,7 @@ class Settings extends Base implements Hookable {
 	private const OPTIONS = [
 		'domain'                  => [ 'name' => self::SETTINGS_DOMAIN_NAME,               'empty' => '', 'sanitize' => [ self::class, 'sanitize_domain'        ] ],
 		'endpoint_path'           => [ 'name' => self::SETTINGS_ENDPOINT_PATH_NAME,        'empty' => '', 'sanitize' => [ self::class, 'sanitize_path'          ] ],
-		'secret'                  => [ 'name' => self::SETTINGS_SECRET_NAME,               'empty' => '', 'sanitize' => [ self::class, 'sanitize_secret'        ], 'read' => [ self::class, 'sanitize_secret' ] ],
+		'secret'                  => [ 'name' => self::SETTINGS_SECRET_NAME,               'empty' => '', 'sanitize' => [ self::class, 'sanitize_secret_write'  ], 'read' => [ self::class, 'sanitize_secret' ] ],
 		'allow_revalidate_all'    => [ 'name' => self::SETTINGS_ALLOW_REVALIDATE_ALL_NAME, 'empty' => [], 'sanitize' => [ self::class, 'sanitize_switch_set'    ] ],
 		'debug'                   => [ 'name' => self::SETTINGS_DEBUG,                     'empty' => [], 'sanitize' => [ self::class, 'sanitize_switch_set'    ] ],
 		// After the domain, on purpose: `options.php` saves in this order, and a
@@ -355,13 +355,7 @@ class Settings extends Base implements Hookable {
 		add_settings_field(
 			'revalidate-secret',
 			__('Revalidate Secret', 'nextjs-revalidate'),
-			function ($args) {
-				printf(
-					'<input type="password" id="%1$s" name="%1$s" value="%2$s" class="regular-text code" />',
-					self::SETTINGS_SECRET_NAME,
-					esc_attr( $this->secret )
-				);
-			},
+			[ $this, 'render_secret_field' ],
 			self::PAGE_NAME,
 			'nextjs-revalidate-section'
 		);
@@ -474,6 +468,29 @@ class Settings extends Base implements Hookable {
 				'nextjs-revalidate-section-debug'
 			);
 		}
+	}
+
+	/**
+	 * The secret's field. The saved secret is never written into it: the input
+	 * is always empty (ADR 0045).
+	 *
+	 * Its inputs are named as entries of the option, so that a save can tell the
+	 * form from a value written by code — see `sanitize_secret_write()`.
+	 *
+	 * @return void
+	 */
+	public function render_secret_field() {
+		$name  = self::SETTINGS_SECRET_NAME;
+		$saved = '' !== $this->secret;
+
+		if ( $saved ) {
+			ExtraHeaders::render_saved_value( $name, __( 'value saved', 'nextjs-revalidate' ), __( 'Revalidate Secret', 'nextjs-revalidate' ), $name );
+			echo ' ';
+			ExtraHeaders::render_remove( $name );
+			return;
+		}
+
+		printf( '<input type="password" id="%1$s" name="%1$s[value]" value="" autocomplete="new-password" class="regular-text code" />', esc_attr( $name ) );
 	}
 
 	/**
@@ -637,6 +654,39 @@ class Settings extends Base implements Hookable {
 	 */
 	public static function sanitize_secret( $value ) {
 		return is_scalar($value) ? trim( (string) $value ) : '';
+	}
+
+	/**
+	 * The secret as a write of the option stores it.
+	 *
+	 * The settings screen is never sent the saved secret, so it cannot send it
+	 * back: a field left blank, or missing from the form, keeps the saved one,
+	 * and only Remove clears it. That is a rule of the form alone. An empty
+	 * value written by code or WP-CLI still clears the secret.
+	 *
+	 * The form posts its inputs as `value` and `remove`. A field it left out is
+	 * saved as null by `options.php`, which only the request tells apart from a
+	 * null written by code. Run twice on one save (core #21989), the second pass
+	 * is given the string the first one answered.
+	 *
+	 * @param mixed $value What is being written.
+	 * @return string What is stored.
+	 */
+	public static function sanitize_secret_write( $value ) {
+		$from_form = is_array( $value ) && ( isset( $value['value'] ) || isset( $value['remove'] ) );
+		$left_out  = null === $value
+			&& self::SETTINGS_GROUP === ( $_POST['option_page'] ?? null )
+			&& ! isset( $_POST[ self::SETTINGS_SECRET_NAME ] );
+
+		if ( ! $from_form && ! $left_out ) return self::sanitize_secret( $value );
+
+		if ( ! empty( $value['remove'] ) ) return '';
+
+		$typed = self::sanitize_secret( $value['value'] ?? '' );
+		if ( '' !== $typed ) return $typed;
+
+		// The row itself, so that a secret supplied by code is never written.
+		return self::sanitize_secret( ExtraHeaders::stored_option( self::SETTINGS_SECRET_NAME ) );
 	}
 
 	/**

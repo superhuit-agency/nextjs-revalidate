@@ -88,3 +88,25 @@ missed.
 - A front-end that opted the front page options into
   `nextjs_revalidate_site_setting_options` as ADR 0037's stopgap may drop them.
   Keeping them only adds a `settings` change beside the `all`.
+
+## Amended for v2.2: a site names its own routing settings
+
+Decided while triaging #223. The filter this record left for a minor release is
+`nextjs_revalidate_routing_setting_options`. It receives the options WordPress
+owns, listed above, and returns the options that report a revalidate all when
+they are added, updated to a different value, or deleted.
+
+**It works as `nextjs_revalidate_site_setting_options` does**: a site can add
+options and remove WordPress's own, and an entry ending in `*` names every option
+starting with what comes before it. A bare `*` names none. A front-end that does
+not paginate by `posts_per_page` can take it off the list, and save a rebuild of
+the whole site.
+
+**It differs in one place.** When a callback returns something that is not a list,
+WordPress's own options still report. The site settings filter names nothing then.
+Here that would silently stop a permalink change from being reported, and leave
+the whole site stale.
+
+**Polylang's routing settings are not on the list.** They are keys inside one
+option, which the integration compares itself. The filter names whole options, and
+naming `polylang` would report Polylang's own bookkeeping too.

@@ -27,6 +27,7 @@ class RoutingSettingsChangeTest extends PendingChangesTestCase {
 
 	public function tear_down() {
 		remove_all_filters( 'nextjs_revalidate_change' );
+		remove_all_filters( 'nextjs_revalidate_routing_setting_options' );
 		$this->reset_log();
 
 		parent::tear_down();
@@ -158,6 +159,146 @@ class RoutingSettingsChangeTest extends PendingChangesTestCase {
 		update_option( 'admin_email', 'someone-else@example.test' );
 
 		$this->assertNoPendingChanges();
+	}
+
+	// The options a site names
+	// ====
+
+	public function test_an_option_the_filter_adds_reports_a_revalidate_all_when_added_updated_and_deleted() {
+		$this->name_routing_settings( 'woocommerce_permalinks' );
+
+		add_option( 'woocommerce_permalinks', [ 'product_base' => 'product' ] );
+		$this->assertPendingChanges( [ Change::all() ], 'Adding it did not report a revalidate all.' );
+		$this->reset_pending_changes();
+
+		update_option( 'woocommerce_permalinks', [ 'product_base' => 'shop' ] );
+		$this->assertPendingChanges( [ Change::all() ], 'Updating it did not report a revalidate all.' );
+		$this->reset_pending_changes();
+
+		delete_option( 'woocommerce_permalinks' );
+		$this->assertPendingChanges( [ Change::all() ], 'Deleting it did not report a revalidate all.' );
+	}
+
+	public function test_updating_an_added_option_to_the_value_it_holds_reports_nothing() {
+		$this->name_routing_settings( 'woocommerce_permalinks' );
+		update_option( 'woocommerce_permalinks', [ 'product_base' => 'shop' ] );
+		$this->reset_pending_changes();
+
+		update_option( 'woocommerce_permalinks', [ 'product_base' => 'shop' ] );
+
+		$this->assertNoPendingChanges();
+	}
+
+	public function test_an_added_option_saved_with_a_wordpress_one_is_one_revalidate_all() {
+		$this->name_routing_settings( 'woocommerce_permalinks' );
+
+		update_option( 'posts_per_page', 3 );
+		update_option( 'woocommerce_permalinks', [ 'product_base' => 'shop' ] );
+
+		$this->assertPendingChanges( [ Change::all() ] );
+	}
+
+	public function test_a_wordpress_option_the_filter_removes_reports_nothing() {
+		add_filter( 'nextjs_revalidate_routing_setting_options', function ( $option_names ) {
+			return array_diff( $option_names, [ 'posts_per_page' ] );
+		} );
+
+		update_option( 'posts_per_page', 3 );
+
+		$this->assertNoPendingChanges();
+	}
+
+	public function test_the_filter_receives_wordpress_seven_routing_settings() {
+		$received = null;
+		add_filter( 'nextjs_revalidate_routing_setting_options', function ( $option_names ) use ( &$received ) {
+			$received = $option_names;
+			return $option_names;
+		} );
+
+		update_option( 'an_unrelated_option', 'a value' );
+
+		$this->assertSame( array_column( $this->routing_settings(), 0 ), $received );
+	}
+
+	public function test_an_entry_ending_in_a_star_names_every_option_with_that_prefix() {
+		$this->name_routing_settings( 'cpt_slug_*' );
+
+		update_option( 'cpt_slug_book', 'books' );
+
+		$this->assertPendingChanges( [ Change::all() ] );
+	}
+
+	public function test_a_bare_star_names_no_option() {
+		$this->name_routing_settings( '*' );
+
+		update_option( 'an_unrelated_option', 'a value' );
+
+		$this->assertNoPendingChanges();
+	}
+
+	/**
+	 * Unlike the site settings, which name nothing then: a permalink change that
+	 * went unreported would leave the whole site stale.
+	 *
+	 * @dataProvider not_a_list
+	 */
+	public function test_a_filter_returning_no_list_keeps_wordpress_routing_settings( $returned ) {
+		add_filter( 'nextjs_revalidate_routing_setting_options', function () use ( $returned ) {
+			return $returned;
+		} );
+
+		update_option( 'permalink_structure', '/%year%/%postname%/' );
+
+		$this->assertPendingChanges( [ Change::all() ] );
+	}
+
+	public function not_a_list() {
+		return [
+			'null'   => [ null ],
+			'false'  => [ false ],
+			'string' => [ 'permalink_structure' ],
+		];
+	}
+
+	public function test_an_empty_list_names_nothing() {
+		add_filter( 'nextjs_revalidate_routing_setting_options', '__return_empty_array' );
+
+		update_option( 'permalink_structure', '/%year%/%postname%/' );
+
+		$this->assertNoPendingChanges();
+	}
+
+	public function test_entries_that_are_not_strings_are_ignored() {
+		add_filter( 'nextjs_revalidate_routing_setting_options', function () {
+			return [ null, 42, true, [ 'nested' ], new \stdClass(), 'woocommerce_permalinks', 'cpt_slug_*' ];
+		} );
+
+		update_option( 'an_unrelated_option', 'a value' );
+		$this->assertNoPendingChanges();
+
+		update_option( 'woocommerce_permalinks', [ 'product_base' => 'shop' ] );
+		$this->assertPendingChanges( [ Change::all() ], 'The exact entry did not work.' );
+		$this->reset_pending_changes();
+
+		update_option( 'cpt_slug_book', 'books' );
+		$this->assertPendingChanges( [ Change::all() ], 'The prefix entry did not work.' );
+	}
+
+	public function test_a_callback_added_late_still_counts() {
+		update_option( 'woocommerce_permalinks', 'product' );
+		$this->assertNoPendingChanges();
+
+		$this->name_routing_settings( 'woocommerce_permalinks' );
+		update_option( 'woocommerce_permalinks', 'shop' );
+
+		$this->assertPendingChanges( [ Change::all() ] );
+	}
+
+	private function name_routing_settings( string $entry ) {
+		add_filter( 'nextjs_revalidate_routing_setting_options', function ( $option_names ) use ( $entry ) {
+			$option_names[] = $entry;
+			return $option_names;
+		} );
 	}
 
 	// Through the pending changes
