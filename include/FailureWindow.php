@@ -428,7 +428,7 @@ class FailureWindow extends Base implements Hookable {
 			$what = __( 'the front-end could not be reached', 'nextjs-revalidate' );
 		}
 		else if ( in_array( $code, ['http_401', 'http_403'], true ) ) {
-			$what = __( 'the front-end rejected the secret', 'nextjs-revalidate' );
+			$what = __( 'the front-end rejected the request — check the secret, or a protection in front of the front-end', 'nextjs-revalidate' );
 		}
 		else if ( 0 === strpos( $code, 'http_' ) ) {
 			$what = sprintf(

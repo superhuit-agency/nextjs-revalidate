@@ -234,7 +234,7 @@ class Probe extends Base implements Hookable {
 		// A refusal is not a failure: the front-end was asked nothing at all,
 		// and the reason is about this site rather than about it. Its message
 		// already names the settings that are missing.
-		if ( 'not_configured' === $outcome->get_error_code() ) {
+		if ( in_array( $outcome->get_error_code(), [ 'not_configured', 'unreadable_headers' ], true ) ) {
 			return [
 				'status'  => 'error',
 				'message' => sprintf(
@@ -288,7 +288,7 @@ class Probe extends Base implements Hookable {
 			return;
 		}
 
-		$is_refusal = ( 'not_configured' === $outcome->get_error_code() );
+		$is_refusal = in_array( $outcome->get_error_code(), [ 'not_configured', 'unreadable_headers' ], true );
 
 		Logger::log(
 			sprintf(

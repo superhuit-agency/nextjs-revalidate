@@ -169,6 +169,7 @@ class NextJsRevalidate_Test_Settings {
 	}
 
 	public function is_configured() { return $GLOBALS['njr_test_configured']; }
+	public function refusal() { return $GLOBALS['njr_test_configured'] ? null : $this->not_configured_error(); }
 	public function missing_settings() { return $GLOBALS['njr_test_configured'] ? [] : [ 'secret' ]; }
 	public function endpoint_url() { return $GLOBALS['njr_test_endpoint']; }
 
@@ -201,6 +202,7 @@ require_once __DIR__ . '/../include/Logger.php';
 require_once __DIR__ . '/../include/Interfaces/Hookable.php';
 require_once __DIR__ . '/../include/Abstracts/Base.php';
 require_once __DIR__ . '/../include/Traits/BlockEditorScreen.php';
+require_once __DIR__ . '/../include/ExtraHeaders.php';
 require_once __DIR__ . '/../include/Traits/FrontEndRequest.php';
 // The real failure window, so that "a probe never records an outcome" is a
 // claim about what it would have written rather than about a stub.

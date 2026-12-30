@@ -110,6 +110,10 @@ namespace {
 			return $GLOBALS['njr_test_configured'];
 		}
 
+		public function refusal() {
+			return $this->is_configured() ? null : new WP_Error();
+		}
+
 		public function missing_settings() {
 			return $GLOBALS['njr_test_configured'] ? [] : [ 'domain', 'secret' ];
 		}

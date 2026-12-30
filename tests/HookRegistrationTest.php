@@ -103,6 +103,7 @@ require_once __DIR__ . '/../include/Abstracts/Base.php';
 require_once __DIR__ . '/../include/Traits/AdminBarMenu.php';
 require_once __DIR__ . '/../include/Traits/SendbackUrl.php';
 require_once __DIR__ . '/../include/Traits/BlockEditorScreen.php';
+require_once __DIR__ . '/../include/ExtraHeaders.php';
 require_once __DIR__ . '/../include/Traits/FrontEndRequest.php';
 require_once __DIR__ . '/../include/I18n.php';
 require_once __DIR__ . '/../include/Assets.php';
@@ -167,6 +168,7 @@ $expected_per_class = [
 		[ 'admin_init',             'migrate_db',            10, 1 ],
 		[ 'admin_init',             'sweep_migrations',      10, 1 ],
 		[ 'admin_notices',          'unconfigured_notice',   10, 1 ],
+		[ 'admin_notices',          'unreadable_headers_notice', 10, 1 ],
 		[ 'admin_notices',          'sweep_declined_notice', 10, 1 ],
 		[ 'network_admin_notices',  'sweep_declined_notice', 10, 1 ],
 	],

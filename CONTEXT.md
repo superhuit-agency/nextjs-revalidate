@@ -339,15 +339,31 @@ would sensibly keep.
 
 **Revalidate domain**:
 The scheme, host and port of the Next.js app this site talks to — everything an
-endpoint URL has in common, stored once — with the basic-auth credentials of a
-front-end behind basic auth, when it has any. Credentials in the domain are what
-tell the plugin the front-end is behind basic auth (ADR 0042). One of the two settings a site cannot
-revalidate without. Empty on an unconfigured site; otherwise saved only as an
-`http` or `https` URL with a host — a value that is not one is refused on save,
+endpoint URL has in common, stored once. Basic-auth credentials typed into it are
+moved to an `Authorization` **extra header** and are not kept in it (ADR 0045).
+One of the two settings a site cannot revalidate without. Empty on an
+unconfigured site; otherwise saved only as an `http` or `https` URL with a host — a value that is not one is refused on save,
 and the domain held before is kept. A row stored before 1.7.0 was never held to
 that rule.
 _Avoid_: Revalidate URL, front-end URL — the URL is composed, and naming the
 stored half after the composed whole is what made a second endpoint unaddressable.
+
+**Extra header**:
+A header, as a name and a value, that a site adds to every request to its
+front-end on top of the plugin's own — what gets a request through a protection
+in front of the front-end, basic auth included. A per-site setting. Its value is
+a credential: encrypted where it is stored, never shown again once saved, and
+taken out of messages by **redaction**. The secret's own header and
+`Content-Type` are the plugin's, and are never extra headers (ADR 0045).
+_Avoid_: Bypass header — names one use of it; custom header — could as well mean
+the secret's own.
+
+**Unreadable header**:
+An **extra header** whose stored value can no longer be decrypted, because the
+key changed or the database came from another site. While a site holds one,
+every revalidation is a **refusal**, until an operator types the value again or
+removes the header.
+_Avoid_: Invalid header — that is one refused when it is saved.
 
 **Endpoint path**:
 The route revalidations are served at on that app — `/api/revalidate` by
@@ -380,7 +396,8 @@ says nothing about whether an operator has since supplied these two values.
 
 **Refusal**:
 Declining to deliver a revalidation that could not be delivered, in preference to
-accepting one and dropping it later. The response to an unconfigured site.
+accepting one and dropping it later. The response to an unconfigured site, and to
+one holding an **unreadable header**.
 Given when the change is produced, so a refused change never joins the
 **pending changes** at all; a site whose settings are cleared before the request
 ends is refused at delivery instead, which is the same answer given later.
@@ -428,14 +445,14 @@ on uninstall as the log file is.
 _Avoid_: Backup — suggests a copy kept to restore from; old log.
 
 **Redaction**:
-Taking the secret out of a message the plugin did not write itself, at the moment
-that message becomes an outcome. Applied to exactly two of them — what the HTTP
+Taking the secret, and the value of every **extra header**, out of a message the
+plugin did not write itself, at the moment that message becomes an outcome. Applied to exactly two of them — what the HTTP
 transport said about a request it could not complete, and what anything in the
-request path threw — because every request this plugin makes carries the secret,
+request path threw — because every request this plugin makes carries them,
 and those two messages are the only ones whose author is outside this repository.
 
 Two passes, and neither covers the other: a `secret=` query arg is blanked **by
-shape**, with the configured value never consulted, and the configured secret is
+shape**, with the configured value never consulted, and each configured value is
 then replaced **by value** wherever else it appears — in every spelling it can
 travel in, since a URL carries it `urlencode()`d rather than as it was typed.
 Deliberately unguarded by any minimum length — a one-character secret is a legal
@@ -443,8 +460,8 @@ configuration, so it is redacted like any other and the surrounding diagnostic
 is allowed to come out garbled.
 
 > From v2 the secret travels in a header rather than a query arg —
-> `Authorization`, or its own header when the domain has credentials (ADR
-> 0042) — so the by-shape pass has nothing left to find in a request of this
+> `Authorization`, or its own header when `Authorization` carries something
+> else (ADR 0042, amended) — so the by-shape pass has nothing left to find in a request of this
 > plugin's own; the by-value pass is what still applies, because a transport
 > message can quote a header back. The by-shape pass stayed while the
 > revalidation queue still sent v1's `GET`, and is a harmless no-op now that

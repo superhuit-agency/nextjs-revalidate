@@ -4,6 +4,26 @@ What changed in each release of Next.js Revalidate, newest first, and what a
 site has to do about it. Releases before 2.0.0 are listed in the changelog of
 [`readme.txt`](readme.txt).
 
+## Unreleased
+
+Contract version **2**, unchanged.
+
+- **Added:** **extra headers**, a per-site list of names and values sent with
+  every request to the front-end, probes and followed redirects included, so a
+  front-end behind Vercel Deployment Protection, Cloudflare Access or a proxy can
+  be revalidated without code. Values are encrypted in the database and never
+  shown again
+  ([ADR 0045](docs/adr/0045-a-site-adds-its-own-headers-encrypted-at-rest.md),
+  #228).
+- **Changed:** basic-auth credentials leave the **revalidate domain**. The
+  upgrade, and any later save, turn them into an `Authorization` extra header.
+  The request sent is the same.
+- **Changed:** the warning for a 401 or 403 names both causes, the secret and a
+  protection in front of the front-end.
+- **Act on it:** rolling back to 2.1 loses basic auth until the credentials are
+  typed into the revalidate domain again. On a site whose salts change, define
+  `NEXTJS_REVALIDATE_ENCRYPTION_KEY` in `wp-config.php`.
+
 ## 2.1.1
 
 Contract version **2**, unchanged: a routing setting reports the `all` change

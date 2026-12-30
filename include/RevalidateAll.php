@@ -100,7 +100,9 @@ class RevalidateAll extends Base implements Hookable {
 
 			printf(
 				'<div class="notice notice-error"><p>%s</p></div>',
-				esc_html__( 'Revalidate all: nothing was sent, this site is not configured.', 'nextjs-revalidate' )
+				$this->settings->is_configured()
+					? esc_html__( 'Revalidate all: nothing was sent, an extra header of this site cannot be read.', 'nextjs-revalidate' )
+					: esc_html__( 'Revalidate all: nothing was sent, this site is not configured.', 'nextjs-revalidate' )
 			);
 			return;
 		}
@@ -200,13 +202,13 @@ class RevalidateAll extends Base implements Hookable {
 	 * @return true|false|WP_Error What `PendingChanges::report()` answers: true
 	 *                             when the change is held for delivery, false
 	 *                             when the `nextjs_revalidate_change` filter
-	 *                             dropped it, and the `not_configured` WP_Error
-	 *                             when an unconfigured site refused it.
+	 *                             dropped it, and the refusal's WP_Error
+	 *                             when the site refused it.
 	 */
 	function revalidate_all( $type = 'all' ) {
 		// Refused before the taxonomies are read, and logged under its own
 		// name rather than as "a all change".
-		if ( !$this->settings->is_configured() ) return $this->pendingChanges->refuse( "revalidate all ($type)" );
+		if ( null !== $this->settings->refusal() ) return $this->pendingChanges->refuse( "revalidate all ($type)" );
 
 		$change = ( $type === 'all' )
 			? Change::all()
