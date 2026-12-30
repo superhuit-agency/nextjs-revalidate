@@ -341,8 +341,8 @@ would sensibly keep.
 The scheme, host and port of the Next.js app this site talks to — everything an
 endpoint URL has in common, stored once. Basic-auth credentials typed into it are
 moved to an `Authorization` **extra header** and are not kept in it (ADR 0045).
-One of the two settings a site cannot revalidate without. Empty on an unconfigured site; otherwise saved only as an
-`http` or `https` URL with a host — a value that is not one is refused on save,
+One of the two settings a site cannot revalidate without. Empty on an
+unconfigured site; otherwise saved only as an `http` or `https` URL with a host — a value that is not one is refused on save,
 and the domain held before is kept. A row stored before 1.7.0 was never held to
 that rule.
 _Avoid_: Revalidate URL, front-end URL — the URL is composed, and naming the

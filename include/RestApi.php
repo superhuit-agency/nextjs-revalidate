@@ -230,8 +230,8 @@ class RestApi extends Base implements Hookable {
 						'message' => $accepted->get_error_message(),
 					];
 					// The only `WP_Error` the pending changes produce is a
-					// refusal: an unconfigured site, or an unreadable header. Anything else arriving
-					// here is this site failing rather than declining, and is
+					// refusal: an unconfigured site, or an unreadable
+					// header. Anything else arriving here is this site failing rather than declining, and is
 					// answered as such rather than as a configuration an
 					// operator could go and fix.
 					$failed[] = in_array($accepted->get_error_code(), ['not_configured', 'unreadable_headers'], true)

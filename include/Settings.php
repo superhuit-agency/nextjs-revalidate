@@ -504,8 +504,8 @@ class Settings extends Base implements Hookable {
 	 * Trimmed, with any query or fragment dropped, and otherwise as typed: a
 	 * port and a subdirectory belong to the domain (ADR 0017). Basic-auth
 	 * credentials typed into it do not: they are stored as the `Authorization`
-	 * extra header and stripped from the domain (ADR 0045). A value that is not an `http` or `https` URL with a host is
-	 * refused rather than stored, with an error on the settings screen, and the
+	 * extra header and stripped from the domain (ADR 0045). A value that is not an
+	 * `http` or `https` URL with a host is refused rather than stored, with an error on the settings screen, and the
 	 * domain the site held before is kept — so a first bad entry leaves the site
 	 * unconfigured, and the notice saying so, rather than configured with a
 	 * domain every revalidation would fail against. `esc_url_raw()` is not the

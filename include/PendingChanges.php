@@ -99,8 +99,8 @@ class PendingChanges extends Base implements Hookable {
 	 * @param array $change A change, as `Change` builds one.
 	 * @return true|false|WP_Error True when the change is held for delivery (or
 	 *                             merged into nothing), false when the filter
-	 *                             dropped it, and the `not_configured` WP_Error
-	 *                             when the site refused it.
+	 *                             dropped it, and the refusal's WP_Error when
+	 *                             the site refused it.
 	 */
 	public function report( array $change ) {
 
@@ -164,8 +164,7 @@ class PendingChanges extends Base implements Hookable {
 	 * @return bool|WP_Error What the front-end answered — true for any 2xx, the
 	 *                       transport's WP_Error otherwise — false when the
 	 *                       filter dropped the change and nothing was sent, and
-	 *                       the `not_configured` WP_Error when the site refused
-	 *                       it.
+	 *                       the refusal's WP_Error when the site refused it.
 	 */
 	public function deliver_probe( array $change ) {
 
@@ -181,8 +180,8 @@ class PendingChanges extends Base implements Hookable {
 	}
 
 	/**
-	 * Refuse on behalf of an unconfigured site: log it, naming what was
-	 * refused, and answer the `not_configured` WP_Error.
+	 * Refuse on behalf of a site that is unconfigured or holds an unreadable
+	 * header: log it, naming what was refused, and answer the refusal's WP_Error.
 	 *
 	 * @param string $what What was refused, as the log line names it.
 	 * @return WP_Error
@@ -305,8 +304,8 @@ class PendingChanges extends Base implements Hookable {
 	 * outcome it had.
 	 *
 	 * @param array[] $changes
-	 * @return true|WP_Error What the request answered, or the `not_configured`
-	 *                       refusal for a site that could not send it at all.
+	 * @return true|WP_Error What the request answered, or the refusal of a
+	 *                       site that could not send it at all.
 	 */
 	private function send( array $changes ) {
 
