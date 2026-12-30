@@ -108,7 +108,7 @@ class PendingChanges extends Base implements Hookable {
 
 		// A refusal rather than a failure: the front-end is asked nothing at
 		// all, and nothing about this change outlives this line.
-		if ( ! $this->settings->is_configured() ) return $this->refuse( "a $subject change" );
+		if ( null !== $this->settings->refusal() ) return $this->refuse( "a $subject change" );
 
 		$filtered = $this->filtered( $change, $subject );
 		if ( false === $filtered ) return false;
@@ -171,7 +171,8 @@ class PendingChanges extends Base implements Hookable {
 
 		// The refusal `report()` gives, without its log line: the probe writes
 		// the one line its operator reads, and that line names the refusal.
-		if ( ! $this->settings->is_configured() ) return $this->settings->not_configured_error();
+		$refusal = $this->settings->refusal();
+		if ( null !== $refusal ) return $refusal;
 
 		$filtered = $this->filtered( $change, Change::is_change( $change ) ? $change['subject'] : '?' );
 		if ( false === $filtered ) return false;
@@ -187,13 +188,15 @@ class PendingChanges extends Base implements Hookable {
 	 * @return WP_Error
 	 */
 	public function refuse( string $what ) {
-		Logger::log(
-			sprintf( '⛔ Refused %s — site not configured (missing: %s)', $what, implode( ', ', $this->settings->missing_settings() ) ),
-			__FILE__,
-			Logger::ERROR
-		);
+		$refusal = $this->settings->refusal() ?? $this->settings->not_configured_error();
 
-		return $this->settings->not_configured_error();
+		$why = ( 'unreadable_headers' === $refusal->get_error_code() )
+			? sprintf( 'unreadable extra header (%s)', implode( ', ', $this->settings->unreadable_headers() ) )
+			: sprintf( 'site not configured (missing: %s)', implode( ', ', $this->settings->missing_settings() ) );
+
+		Logger::log( sprintf( '⛔ Refused %s — %s', $what, $why ), __FILE__, Logger::ERROR );
+
+		return $refusal;
 	}
 
 	/**
@@ -312,7 +315,7 @@ class PendingChanges extends Base implements Hookable {
 		// A site whose settings were cleared after its changes were produced:
 		// the same refusal `report()` gives, given later. The front-end is asked
 		// nothing, so the failure window is told nothing.
-		if ( ! $this->settings->is_configured() ) return $this->refuse( $what );
+		if ( null !== $this->settings->refusal() ) return $this->refuse( $what );
 
 		$outcome = $this->post( $changes );
 

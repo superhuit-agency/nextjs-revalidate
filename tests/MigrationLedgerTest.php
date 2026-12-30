@@ -94,6 +94,8 @@ function get_settings_errors( $setting = '', $sanitize = false ) {
 }
 
 function __( $text, $domain = null ) { return $text; }
+function maybe_unserialize( $value ) { return $value; }
+function wp_salt( $scheme = 'auth' ) { return 'fixture-salt'; }
 
 function update_option( $name, $value ) {
 	$value     = sanitize_option( $name, $value );
@@ -213,6 +215,17 @@ class NJR_Wpdb_Double {
 		return str_replace( '%s', "'" . $args[0] . "'", $query );
 	}
 
+	/** @var string */
+	public $options = 'wp_options';
+
+	public function get_row( $query ) {
+		if ( ! preg_match( "/option_name = '([^']*)'/", $query, $m ) ) throw new LogicException( "The database double does not understand: $query" );
+
+		return array_key_exists( $m[1], $GLOBALS['njr_test_options'] )
+			? (object) [ 'option_value' => $GLOBALS['njr_test_options'][ $m[1] ] ]
+			: null;
+	}
+
 	public function get_var( $query ) {
 		$this->statements[] = $query;
 
@@ -269,6 +282,7 @@ class NextJsRevalidate {
 
 require_once __DIR__ . '/../include/Interfaces/Hookable.php';
 require_once __DIR__ . '/../include/Abstracts/Base.php';
+require_once __DIR__ . '/../include/ExtraHeaders.php';
 require_once __DIR__ . '/../include/Settings.php';
 // The logger asks its size limit through a filter (ADR 0041); unhooked here.
 function apply_filters( $name, $value, ...$args ) { return $value; }
@@ -279,6 +293,7 @@ use NextJsRevalidate\Logger;
 use NextJsRevalidate\Settings;
 
 const LEDGER               = Settings::DB_VERSION_OPTION_NAME;
+const HEADERS = 'nextjs_revalidate-extra_headers';
 const ALLOW_REVALIDATE_ALL = Settings::SETTINGS_ALLOW_REVALIDATE_ALL_NAME;
 const LEGACY_URL           = Settings::LEGACY_URL_OPTION_NAME;
 const DOMAIN               = Settings::SETTINGS_DOMAIN_NAME;
@@ -442,12 +457,14 @@ check_same( '/api/revalidate', options()[ PATH_OPT ], 'query args are stripped f
 // exactly the kind of site that carries them, and dropping them silently turns a
 // working install into one that 401s with nothing on screen to explain it.
 migrate( [ LEGACY_URL => 'https://user:pass@front-end.test/api/revalidate' ] );
-check_same( 'https://user:pass@front-end.test', options()[ DOMAIN ], 'credentials stay with the domain' );
+check_same( 'https://front-end.test', options()[ DOMAIN ], 'credentials leave the domain' );
+check_same( [ 'Authorization' => 'Basic ' . base64_encode( 'user:pass' ) ], NextJsRevalidate\ExtraHeaders::read( options()[ HEADERS ] ), 'and are sent as the Authorization extra header (ADR 0045)' );
 check_same( '/api/revalidate', options()[ PATH_OPT ], 'credentials do not disturb the path' );
 
 // A user with no password is still a user.
 migrate( [ LEGACY_URL => 'https://user@front-end.test/api/revalidate' ] );
-check_same( 'https://user@front-end.test', options()[ DOMAIN ], 'a user without a password stays with the domain' );
+check_same( 'https://front-end.test', options()[ DOMAIN ], 'a user without a password leaves the domain too' );
+check_same( [ 'Authorization' => 'Basic ' . base64_encode( 'user:' ) ], NextJsRevalidate\ExtraHeaders::read( options()[ HEADERS ] ), 'and is sent as user:' );
 
 // A trailing slash belongs to neither half: the composition puts exactly one
 // slash between them, so carrying a second would produce `//api/revalidate`.

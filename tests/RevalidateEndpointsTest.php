@@ -44,6 +44,7 @@ function untrailingslashit( $string ) {
 
 require_once __DIR__ . '/../include/Interfaces/Hookable.php';
 require_once __DIR__ . '/../include/Abstracts/Base.php';
+require_once __DIR__ . '/../include/ExtraHeaders.php';
 require_once __DIR__ . '/../include/Settings.php';
 
 use NextJsRevalidate\Settings;

@@ -132,6 +132,7 @@ class WP_Error {}
  */
 class NextJsRevalidate_Test_Settings {
 	public function is_configured() { return true; }
+	public function refusal() { return null; }
 }
 
 class NextJsRevalidate {
@@ -158,6 +159,7 @@ require_once __DIR__ . '/../include/Interfaces/Hookable.php';
 require_once __DIR__ . '/../include/Abstracts/Base.php';
 require_once __DIR__ . '/../include/Traits/AdminBarMenu.php';
 require_once __DIR__ . '/../include/Traits/BlockEditorScreen.php';
+require_once __DIR__ . '/../include/ExtraHeaders.php';
 require_once __DIR__ . '/../include/Traits/FrontEndRequest.php';
 require_once __DIR__ . '/../include/Traits/SendbackUrl.php';
 require_once __DIR__ . '/../include/Change.php';

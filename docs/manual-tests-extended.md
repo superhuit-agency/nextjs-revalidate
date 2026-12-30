@@ -59,19 +59,44 @@ published page.
 - [ ] **Put the front-end behind basic auth**: set the domain to
       `http://runbook:p%40ss@host.docker.internal:8083` and the path to
       `/behind-basic-auth`, which the dev server answers 401 unless the request
-      carries `Authorization: Basic` for `runbook` / `p@ss`. Save, then on
-      **Probe** send a probe of `/runbook-post/`. Expect the success notice
-      "The front-end rebuilt http://localhost:8080/runbook-post/." and
+      carries `Authorization: Basic` for `runbook` / `p@ss`. Save. Expect the
+      domain field to show `http://host.docker.internal:8083`, and **Extra
+      headers** to list `Authorization` as "value saved". Then on **Probe** send
+      a probe of `/runbook-post/`. Expect the success notice "The front-end
+      rebuilt http://localhost:8080/runbook-post/." and
       `= Revalidating (v2): {"subject":"path","uri":"/runbook-post/"}` in the
       console: the credentials went as basic auth, decoded, and the secret in
-      its own header. A `http_401` here is the bug 2.1.0 fixed.
+      its own header.
 - [ ] **Update a post, with logs on.** Expect `✅ Revalidated 1 change (post)`
       in the log and the post change in the console.
-- [ ] **Change the domain's password to `wrong`** —
-      `http://runbook:wrong@host.docker.internal:8083` — save, and probe again.
-      Expect "The front-end did not rebuild … The front-end answered 401.
-      (http_401)": the route really is checking the credentials.
+- [ ] **Type other credentials into the domain** —
+      `http://runbook:wrong@host.docker.internal:8083` — and save. Expect the
+      notice "The credentials typed in the revalidate domain replaced the
+      Authorization extra header.", then probe: expect "The front-end did not
+      rebuild … The front-end answered 401. (http_401)".
+- [ ] **Type credentials into the domain again, tick Remove on the
+      `Authorization` row, and save once.** Expect the error "The revalidate
+      domain was not saved: its credentials are sent as the Authorization extra
+      header, which this save also changes. Do one or the other.", and the row
+      gone.
 - [ ] **Restore the path to `/revalidate` and the domain to its seeded value.**
+- [ ] **Set the path to `/behind-bypass`, save, and probe.** Expect
+      "The front-end answered 401. (http_401)".
+- [ ] **Under Extra headers, add `x-vercel-protection-bypass` with the value
+      `runbook-bypass`, save.** Expect the row to read "value saved", an empty
+      value field, and a note that the values depend on the site's WordPress
+      salts. View the page's source: expect no `runbook-bypass`. Probe again:
+      expect the success notice.
+- [ ] **Add a second header `Content-Type` with any value, and save.** Expect
+      `The extra header “Content-Type” was not saved: the plugin sets that header
+      itself.`, and the bypass header still listed.
+- [ ] **Make the value unreadable**:
+      `npx wp-env run cli wp option patch update nextjs_revalidate-extra_headers x-vercel-protection-bypass encrypted bm90LWEtdmFsdWU=`,
+      then load any wp-admin screen. Expect an error notice naming
+      `x-vercel-protection-bypass` and advising a revalidate all. Probe: expect
+      nothing in the console, and a notice naming the header.
+- [ ] **Tick Remove on that row, save, and restore the path to `/revalidate`.**
+      Expect the notice gone and a probe to succeed.
 
 ## B. The probe
 
@@ -578,7 +603,7 @@ files alone.
       `npx wp-env run cli wp plugin uninstall --deactivate --skip-delete nextjs-revalidate`.
       Expect `Success: Uninstalled 1 of 1 plugins.`
 - [ ] **Expect every option gone.** Check `nextjs_revalidate-domain`,
-      `-endpoint_path`, `-secret`, `-allow_revalidate_all`,
+      `-endpoint_path`, `-secret`, `-extra_headers`, `-allow_revalidate_all`,
       `nextjs_revalidate-debug`, `nextjs_revalidate-db_version`,
       `nextjs_revalidate-log_suffix`, `nextjs_revalidate-failure_window`,
       `nextjs-revalidate-scheduled_purges`. Expect all "could not be found".

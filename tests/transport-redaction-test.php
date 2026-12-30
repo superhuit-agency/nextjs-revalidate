@@ -85,6 +85,7 @@ class WP_Error {
 // The subject
 // ====
 
+require_once __DIR__ . '/../include/ExtraHeaders.php';
 require_once __DIR__ . '/../include/Traits/FrontEndRequest.php';
 
 /**

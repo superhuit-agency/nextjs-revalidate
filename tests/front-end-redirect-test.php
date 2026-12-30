@@ -97,6 +97,7 @@ class WP_Error {
 // The subject
 // ====
 
+require_once __DIR__ . '/../include/ExtraHeaders.php';
 require_once __DIR__ . '/../include/Traits/FrontEndRequest.php';
 
 /** The trait's using class, reduced to a secret and a way in. */

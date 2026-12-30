@@ -182,6 +182,7 @@ require_once __DIR__ . '/../include/Interfaces/Hookable.php';
 require_once __DIR__ . '/../include/Abstracts/Base.php';
 require_once __DIR__ . '/../include/Traits/BlockEditorScreen.php';
 require_once __DIR__ . '/../include/Assets.php';
+require_once __DIR__ . '/../include/ExtraHeaders.php';
 require_once __DIR__ . '/../include/Settings.php';
 require_once __DIR__ . '/../include/FailureWindow.php';
 
@@ -454,7 +455,7 @@ assert_contains( 'and points at the settings screen the missing setting is on', 
 degraded_site();
 $notice = ( new FailureWindow() )->get_degraded_notice();
 assert_contains( 'the notice counts the failures against the attempts', '3 of the last 3 revalidations failed', $notice['message'] );
-assert_contains( 'the notice names the most recent cause', 'the front-end rejected the secret (http_401)', $notice['message'] );
+assert_contains( 'the notice names the most recent cause', 'the front-end rejected the request — check the secret, or a protection in front of the front-end (http_401)', $notice['message'] );
 assert_same( 'one cause is not reported as several', false, strpos( $notice['message'], 'Other errors' ) );
 assert_contains( 'an administrator is pointed at the settings screen', 'page=' . Settings::PAGE_NAME, $notice['action_url'] );
 

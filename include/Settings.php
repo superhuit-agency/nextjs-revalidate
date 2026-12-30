@@ -17,6 +17,7 @@ use NextJsRevalidate\Interfaces\Hookable;
  * @property string $secret                  The shared secret every request carries, read trimmed.
  * @property array  $allow_revalidate_all    Post types offering "revalidate all", keyed by name.
  * @property array  $debug                   Debug switches, keyed by name.
+ * @property array  $extra_headers           The extra headers that can be read, name => value in clear.
  *
  * The plugin's own objects are reached through the same `__get()`, off the
  * base class rather than off the table below.
@@ -34,6 +35,7 @@ class Settings extends Base implements Hookable {
 	const SETTINGS_SECRET_NAME = 'nextjs_revalidate-secret';
 	const SETTINGS_ALLOW_REVALIDATE_ALL_NAME = 'nextjs_revalidate-allow_revalidate_all';
 	const SETTINGS_DEBUG = 'nextjs_revalidate-debug';
+	const SETTINGS_EXTRA_HEADERS_NAME = 'nextjs_revalidate-extra_headers';
 
 	/**
 	 * The two settings v2 removed with the FSE snapshot's own endpoint (ADR 0034):
@@ -93,6 +95,10 @@ class Settings extends Base implements Hookable {
 		'secret'                  => [ 'name' => self::SETTINGS_SECRET_NAME,               'empty' => '', 'sanitize' => [ self::class, 'sanitize_secret'        ], 'read' => [ self::class, 'sanitize_secret' ] ],
 		'allow_revalidate_all'    => [ 'name' => self::SETTINGS_ALLOW_REVALIDATE_ALL_NAME, 'empty' => [], 'sanitize' => [ self::class, 'sanitize_switch_set'    ] ],
 		'debug'                   => [ 'name' => self::SETTINGS_DEBUG,                     'empty' => [], 'sanitize' => [ self::class, 'sanitize_switch_set'    ] ],
+		// After the domain, on purpose: `options.php` saves in this order, and a
+		// domain holding credentials writes its header before the form's rows are
+		// applied on top.
+		'extra_headers'           => [ 'name' => self::SETTINGS_EXTRA_HEADERS_NAME,        'empty' => [], 'sanitize' => [ ExtraHeaders::class, 'sanitize'        ], 'read' => [ ExtraHeaders::class, 'read' ] ],
 	];
 
 	/**
@@ -148,6 +154,15 @@ class Settings extends Base implements Hookable {
 		'1.5.0' => [ 'nextjs-revalidate-queue', 'nextjs-revalidate-revalidate_all' ],
 	];
 
+	/**
+	 * Whether `split_legacy_url()` is writing the domain. Credentials it carries
+	 * over are not typed ones: `move_domain_credentials()` moves them, and
+	 * refusing them here would lose the domain with the legacy URL.
+	 *
+	 * @var bool
+	 */
+	private static $splitting_legacy_url = false;
+
 	public function register_hooks(): void {
 		add_action( 'admin_menu', [$this, 'add_page'] );
 		add_action( 'admin_init', [$this, 'register_fields'] );
@@ -156,6 +171,7 @@ class Settings extends Base implements Hookable {
 		add_action( 'admin_init', [$this, 'sweep_migrations'] );
 
 		add_action( 'admin_notices', [$this, 'unconfigured_notice'] );
+		add_action( 'admin_notices', [$this, 'unreadable_headers_notice'] );
 
 		// The declined sweep is the network's business, and a super admin
 		// reads network notices in the network admin — where `admin_notices`
@@ -175,9 +191,10 @@ class Settings extends Base implements Hookable {
 		// a row stored as false, or a set-shaped setting saved by a form which
 		// submitted none of its switches. For a read, such a row means exactly
 		// what an absent one means.
-		if ( is_array($empty) ) return is_array($value) ? $value : $empty;
-
-		if ( $value === false ) return $empty;
+		if ( is_array($empty) ) {
+			if ( ! is_array($value) ) return $empty;
+		}
+		elseif ( $value === false ) return $empty;
 
 		// Read the way it is now saved, so a row stored before saving tightened
 		// it is used in its current form too — the secret, trimmed. Here rather
@@ -349,6 +366,14 @@ class Settings extends Base implements Hookable {
 			'nextjs-revalidate-section'
 		);
 
+		add_settings_field(
+			'revalidate-extra-headers',
+			__('Extra headers', 'nextjs-revalidate'),
+			[ ExtraHeaders::class, 'render' ],
+			self::PAGE_NAME,
+			'nextjs-revalidate-section'
+		);
+
 
 		// Revalidate All section settings
 		add_settings_section(
@@ -477,8 +502,9 @@ class Settings extends Base implements Hookable {
 	 * The revalidate domain, as it is stored.
 	 *
 	 * Trimmed, with any query or fragment dropped, and otherwise as typed: a
-	 * port, a subdirectory and basic-auth credentials all belong to the domain
-	 * (ADR 0017). A value that is not an `http` or `https` URL with a host is
+	 * port and a subdirectory belong to the domain (ADR 0017). Basic-auth
+	 * credentials typed into it do not: they are stored as the `Authorization`
+	 * extra header and stripped from the domain (ADR 0045). A value that is not an `http` or `https` URL with a host is
 	 * refused rather than stored, with an error on the settings screen, and the
 	 * domain the site held before is kept — so a first bad entry leaves the site
 	 * unconfigured, and the notice saying so, rather than configured with a
@@ -491,7 +517,7 @@ class Settings extends Base implements Hookable {
 	 */
 	public static function sanitize_domain( $value ) {
 		$domain = self::normalise_domain( $value );
-		if ( $domain !== null ) return $domain;
+		if ( $domain !== null ) return self::move_typed_credentials( $domain );
 
 		// One error however many times WordPress runs this on the save.
 		if ( empty( get_settings_errors( self::SETTINGS_DOMAIN_NAME ) ) ) {
@@ -505,6 +531,56 @@ class Settings extends Base implements Hookable {
 		// The domain held before, unchanged — which is also what makes
 		// `update_option()` skip the write.
 		return (string) get_option( self::SETTINGS_DOMAIN_NAME, '' );
+	}
+
+	/**
+	 * A saved domain without its credentials, once they are stored as the
+	 * `Authorization` extra header. When they cannot be, the domain is refused:
+	 * a password is never stored in clear.
+	 *
+	 * @param string $domain A domain `normalise_domain()` accepts.
+	 * @return string What is stored.
+	 */
+	private static function move_typed_credentials( $domain ) {
+		if ( self::$splitting_legacy_url ) return $domain;
+		if ( false === strpos( $domain, '@' ) || '' === ExtraHeaders::credentials( $domain ) ) return $domain;
+
+		$token = ExtraHeaders::basic_auth( $domain );
+		if ( '' === $token ) return ExtraHeaders::without_credentials( $domain );
+
+		$problem = null;
+		if ( ExtraHeaders::form_changes_authorization() ) {
+			$problem = __( 'The revalidate domain was not saved: its credentials are sent as the Authorization extra header, which this save also changes. Do one or the other.', 'nextjs-revalidate' );
+		}
+		else {
+			$replaced = ExtraHeaders::store_basic_auth( $token, true );
+			if ( null === $replaced ) $problem = __( 'The revalidate domain was not saved: its credentials could not be stored, encrypted, as the Authorization extra header.', 'nextjs-revalidate' );
+		}
+
+		if ( null !== $problem ) {
+			self::domain_message( 'credentials_refused', $problem, 'error' );
+
+			return (string) get_option( self::SETTINGS_DOMAIN_NAME, '' );
+		}
+
+		if ( ! empty( $replaced ) ) {
+			self::domain_message( 'authorization_replaced', __( 'The credentials typed in the revalidate domain replaced the Authorization extra header.', 'nextjs-revalidate' ), 'info' );
+		}
+
+		return ExtraHeaders::without_credentials( $domain );
+	}
+
+	/**
+	 * One message about the domain on the settings screen.
+	 *
+	 * @param string $code
+	 * @param string $message
+	 * @param string $type
+	 * @return void
+	 */
+	private static function domain_message( $code, $message, $type ) {
+		// Only loaded in the admin, and code can save the option from anywhere.
+		if ( function_exists( 'add_settings_error' ) ) add_settings_error( self::SETTINGS_DOMAIN_NAME, $code, $message, $type );
 	}
 
 	/**
@@ -711,6 +787,72 @@ class Settings extends Base implements Hookable {
 	}
 
 	/**
+	 * The extra headers whose value cannot be decrypted.
+	 *
+	 * @return string[] Header names.
+	 */
+	public function unreadable_headers() {
+		return ExtraHeaders::unreadable( get_option( self::SETTINGS_EXTRA_HEADERS_NAME, [] ) );
+	}
+
+	/**
+	 * Why every revalidation of this site is refused, or null when none is: a
+	 * missing setting, or an unreadable header.
+	 *
+	 * @return \WP_Error|null
+	 */
+	public function refusal() {
+		if ( ! $this->is_configured() ) return $this->not_configured_error();
+
+		$unreadable = $this->unreadable_headers();
+		if ( empty( $unreadable ) ) return null;
+
+		return new \WP_Error(
+			'unreadable_headers',
+			sprintf(
+				/* translators: %s: a list of header names. */
+				__( 'Next.js Revalidate cannot read the value of these extra headers: %s. Type each value again, or remove the header.', 'nextjs-revalidate' ),
+				implode( ', ', $unreadable )
+			)
+		);
+	}
+
+	/**
+	 * Tell whoever is looking at the admin that an unreadable header stops this
+	 * site's revalidations, and which.
+	 */
+	public function unreadable_headers_notice() {
+		$can_configure = current_user_can( 'manage_options' );
+		if ( ! $can_configure && ! current_user_can( 'edit_posts' ) ) return;
+
+		$unreadable = $this->unreadable_headers();
+		if ( empty( $unreadable ) ) return;
+
+		$message = esc_html(
+			sprintf(
+				/* translators: %s: a list of header names. */
+				__( 'Next.js Revalidate cannot read the value of these extra headers: %s. Every revalidation of this site is refused until each is typed again or removed. Then run a revalidate all: the changes made meanwhile were not sent.', 'nextjs-revalidate' ),
+				implode( ', ', $unreadable )
+			)
+		);
+
+		$on_settings_page = ( isset($_GET['page']) && $_GET['page'] === self::PAGE_NAME );
+
+		if ( $can_configure && ! $on_settings_page ) {
+			$message .= sprintf(
+				' <a href="%s">%s</a>',
+				esc_url( admin_url( 'options-general.php?page=' . self::PAGE_NAME ) ),
+				esc_html__( 'Configure Next.js Revalidate', 'nextjs-revalidate' )
+			);
+		}
+		elseif ( ! $can_configure ) {
+			$message .= ' ' . esc_html__( 'Please contact a site administrator.', 'nextjs-revalidate' );
+		}
+
+		printf( '<div class="notice notice-error nextjs-revalidate-unreadable-headers__notice"><p>%s</p></div>', $message );
+	}
+
+	/**
 	 * Returns if the plugin is correctly configured.
 	 * Half-configured is unconfigured.
 	 *
@@ -898,6 +1040,11 @@ class Settings extends Base implements Hookable {
 		// would never fire for anybody. See `backfill_db_version()`.
 		$this->split_legacy_url();
 
+		// 2.2.0 — basic-auth credentials left the domain for the `Authorization`
+		// extra header (ADR 0045). Guarded on the data, as the two steps of
+		// 2.0.0 below are, so a site it could not migrate is tried again.
+		$this->move_domain_credentials();
+
 		// The log moved into a guarded directory of its own, under a per-site
 		// name (ADR-0024). Guarded on the data for the same reason as above.
 		Logger::migrate_legacy_log();
@@ -1062,13 +1209,43 @@ class Settings extends Base implements Hookable {
 		// exactly one slash between them.
 		$path = untrailingslashit( isset($parts['path']) ? $parts['path'] : '' );
 
+		self::$splitting_legacy_url = true;
 		update_option( self::SETTINGS_DOMAIN_NAME, $domain );
+		self::$splitting_legacy_url = false;
 
 		// A legacy URL that was a bare domain carries no path to preserve, and
 		// writing an empty one would say the operator had cleared the field.
 		if ( $path !== '' ) update_option( self::SETTINGS_ENDPOINT_PATH_NAME, $path );
 
 		delete_option( self::LEGACY_URL_OPTION_NAME );
+	}
+
+	/**
+	 * Turn the credentials of a stored domain into the `Authorization` extra
+	 * header, and strip them from the domain. The request sent is the same: an
+	 * `Authorization` the site already holds was winning over them, and is kept.
+	 *
+	 * When the header cannot be stored, the credentials stay in the domain,
+	 * where they still work, and the next admin request tries again.
+	 *
+	 * @return void
+	 */
+	private function move_domain_credentials() {
+
+		// Cheap first: nothing without an `@` holds credentials.
+		if ( false === strpos( (string) $this->domain, '@' ) ) return;
+
+		// The row itself: a domain supplied by code is not this plugin's to write.
+		$domain = ExtraHeaders::stored_option( self::SETTINGS_DOMAIN_NAME );
+		if ( ! is_string($domain) ) return;
+
+		$domain = trim( $domain );
+		if ( '' === ExtraHeaders::credentials( $domain ) ) return;
+
+		$token = ExtraHeaders::basic_auth( $domain );
+		if ( '' !== $token && null === ExtraHeaders::store_basic_auth( $token, false ) ) return;
+
+		update_option( self::SETTINGS_DOMAIN_NAME, ExtraHeaders::without_credentials( $domain ) );
 	}
 
 	/**
