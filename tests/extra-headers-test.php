@@ -304,6 +304,19 @@ $html = screen();
 check( false === strpos( $html, 'n3ver-shown' ) && false === strpos( $html, $GLOBALS['options'][ HEADERS ]['X-Token']['encrypted'] ), 'the screen holds neither the value nor its ciphertext' );
 check( false !== strpos( $html, 'X-Token' ) && false !== strpos( $html, 'value saved' ) && false !== strpos( $html, '[remove]' ), 'it shows the name, "value saved" and a remove box' );
 check( false !== strpos( $html, 'WordPress salts' ), 'and says the values depend on the salts' );
+check( 1 === preg_match( '#<p [^>]*hidden><button type="button"[^>]* data-next-index="3">Add header</button>#', $html ), 'it has a hidden button to add a row, starting after the last index rendered' );
+check( 1 === preg_match( '#<template[^>]*><tr>.*\[__i__\]\[name\].*\[__i__\]\[value\].*</tr></template>#', $html ), 'and the row that button appends, in a template' );
+
+// Rows the button added, whatever their indexes: a removed row leaves a gap.
+site();
+form( [
+	0  => add_row( 'X-One', '1' ),
+	1  => add_row( '', '' ),
+	4  => add_row( 'X-Two', '2' ),
+	7  => add_row( 'X-Three', '3' ),
+	12 => add_row( 'X-Four', '4' ),
+] );
+check( [ 'X-One' => '1', 'X-Two' => '2', 'X-Three' => '3', 'X-Four' => '4' ] === read() && [] === $GLOBALS['errors'], 'a save stores any number of new rows, and ignores an empty one' );
 
 // What is sent
 // ====
@@ -471,6 +484,7 @@ $GLOBALS['pre'][ HEADERS ] = [ 'X-Code' => 'fr0m-code', 'Content-Type' => 'text/
 probe();
 check( [ 'X-Code' => 'fr0m-code' ] + BEARER === $GLOBALS['posts'][0][1], 'code supplies headers in clear, and never one of the plugin\'s' );
 check( false === strpos( screen(), 'fr0m-code' ), 'the screen does not show their values' );
+check( false === strpos( screen(), 'Add header' ) && false === strpos( screen(), '<template' ), 'and offers no row to add' );
 update_option( HEADERS, null );
 check( $row === $GLOBALS['options'][ HEADERS ] && ! stored_holds( 'fr0m-code' ), 'and a save writes none of them' );
 

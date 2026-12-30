@@ -87,6 +87,10 @@ published page.
       value field, and a note that the values depend on the site's WordPress
       salts. View the page's source: expect no `runbook-bypass`. Probe again:
       expect the success notice.
+- [ ] **Press "Add header" twice.** Expect two more empty rows, the cursor in
+      the newest name field, and no save. Name them `X-Test-1` and `X-Test-2`,
+      give each a value, and save: expect both to read "value saved". Then tick
+      Remove on both and save.
 - [ ] **Add a second header `Content-Type` with any value, and save.** Expect
       `The extra header “Content-Type” was not saved: the plugin sets that header
       itself.`, and the bypass header still listed.

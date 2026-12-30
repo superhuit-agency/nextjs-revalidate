@@ -32,7 +32,8 @@ class ExtraHeaders {
 	const FORM_ROWS = ':rows';
 
 	/**
-	 * How many empty rows the settings screen offers for new headers.
+	 * How many empty rows the settings screen offers for new headers, before any
+	 * the operator adds with its button.
 	 */
 	const BLANK_ROWS = 2;
 
@@ -379,16 +380,24 @@ class ExtraHeaders {
 		}
 
 		for ( $blank = 0; $blank < self::BLANK_ROWS; $blank++ ) {
-			printf(
-				'<tr><td><input type="text" name="%1$s[name]" value="" autocomplete="off" class="regular-text code" aria-label="%2$s" /></td>'
-				. '<td><input type="password" name="%1$s[value]" value="" autocomplete="new-password" class="regular-text code" aria-label="%3$s" /></td><td></td></tr>',
-				esc_attr( $field . '[' . $i++ . ']' ),
-				esc_attr__( 'New header name', 'nextjs-revalidate' ),
-				esc_attr__( 'New header value', 'nextjs-revalidate' )
-			);
+			self::render_blank_row( $field . '[' . $i++ . ']' );
 		}
 
 		echo '</tbody></table>';
+
+		// The row the button appends: the script puts an index no other row has
+		// in place of `__i__`, as two rows under one index post as one.
+		echo '<template class="njr-extra-headers__template">';
+		self::render_blank_row( $field . '[__i__]' );
+		echo '</template>';
+
+		// Hidden until the script reveals it: without one it would do nothing. On
+		// the paragraph, as core's `.button` sets a `display` that beats `hidden`.
+		printf(
+			'<p class="njr-extra-headers__add" hidden><button type="button" class="button" data-next-index="%d">%s</button></p>',
+			(int) $i,
+			esc_html__( 'Add header', 'nextjs-revalidate' )
+		);
 
 		printf(
 			'<p class="description">%s</p>',
@@ -409,6 +418,22 @@ class ExtraHeaders {
 				)
 			);
 		}
+	}
+
+	/**
+	 * A row for a new header, both fields empty.
+	 *
+	 * @param string $field The name the row's `[name]` and `[value]` are posted under.
+	 * @return void
+	 */
+	private static function render_blank_row( $field ) {
+		printf(
+			'<tr><td><input type="text" name="%1$s[name]" value="" autocomplete="off" class="regular-text code" aria-label="%2$s" /></td>'
+			. '<td><input type="password" name="%1$s[value]" value="" autocomplete="new-password" class="regular-text code" aria-label="%3$s" /></td><td></td></tr>',
+			esc_attr( $field ),
+			esc_attr__( 'New header name', 'nextjs-revalidate' ),
+			esc_attr__( 'New header value', 'nextjs-revalidate' )
+		);
 	}
 
 	/**

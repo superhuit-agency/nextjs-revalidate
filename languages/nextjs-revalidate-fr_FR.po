@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: Next.js Revalidate\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/nextjs-"
 "revalidate\n"
-"POT-Creation-Date: 2026-12-30T15:13:25+00:00\n"
+"POT-Creation-Date: 2026-12-30T15:18:12+00:00\n"
 "PO-Revision-Date: 2026-09-24 12:00+0200\n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -55,38 +55,34 @@ msgid "https://www.superhuit.ch"
 msgstr "https://www.superhuit.ch"
 
 #. translators: %s: a list of header names.
-#: include/ExtraHeaders.php:349
+#: include/ExtraHeaders.php:350
 #, php-format
 msgid "These headers are set by code, and cannot be changed here: %s"
 msgstr ""
 "Ces en-têtes sont définis par du code et ne peuvent pas être modifiés ici : "
 "%s"
 
-#: include/ExtraHeaders.php:363
+#: include/ExtraHeaders.php:364
 msgid "Name"
 msgstr "Nom"
 
-#: include/ExtraHeaders.php:363
+#: include/ExtraHeaders.php:364
 msgid "Value"
 msgstr "Valeur"
 
-#: include/ExtraHeaders.php:369
+#: include/ExtraHeaders.php:370
 msgid "value cannot be read, type it again"
 msgstr "valeur illisible, saisissez-la à nouveau"
 
-#: include/ExtraHeaders.php:370 include/Settings.php:487
+#: include/ExtraHeaders.php:371 include/Settings.php:487
 msgid "value saved"
 msgstr "valeur enregistrée"
 
-#: include/ExtraHeaders.php:386
-msgid "New header name"
-msgstr "Nom du nouvel en-tête"
+#: include/ExtraHeaders.php:399
+msgid "Add header"
+msgstr "Ajouter un en-tête"
 
-#: include/ExtraHeaders.php:387
-msgid "New header value"
-msgstr "Valeur du nouvel en-tête"
-
-#: include/ExtraHeaders.php:395
+#: include/ExtraHeaders.php:404
 msgid ""
 "Optional. Sent with every request to the front-end, to get through a "
 "protection in front of it. A saved value is never shown again: leave its "
@@ -96,7 +92,7 @@ msgstr ""
 "protection placée devant lui. Une valeur enregistrée n’est plus jamais "
 "affichée : laissez son champ vide pour la conserver."
 
-#: include/ExtraHeaders.php:405
+#: include/ExtraHeaders.php:414
 #, php-format
 msgid ""
 "Some values are still encrypted with this site's WordPress salts: changing "
@@ -105,7 +101,7 @@ msgstr ""
 "Certaines valeurs sont encore chiffrées avec les clés de salage WordPress de "
 "ce site : les changer les fait perdre. Enregistrez pour les chiffrer avec %s."
 
-#: include/ExtraHeaders.php:406
+#: include/ExtraHeaders.php:415
 #, php-format
 msgid ""
 "These values are encrypted with this site's WordPress salts: changing the "
@@ -115,47 +111,55 @@ msgstr ""
 "les changer les fait perdre. Définissez %s dans wp-config.php pour utiliser "
 "une clé dédiée."
 
-#: include/ExtraHeaders.php:429
+#: include/ExtraHeaders.php:434
+msgid "New header name"
+msgstr "Nom du nouvel en-tête"
+
+#: include/ExtraHeaders.php:435
+msgid "New header value"
+msgstr "Valeur du nouvel en-tête"
+
+#: include/ExtraHeaders.php:454
 msgid "Replace value"
 msgstr "Remplacer la valeur"
 
 #. translators: %s: a header name, or the name of the revalidate secret's field.
-#: include/ExtraHeaders.php:431
+#: include/ExtraHeaders.php:456
 #, php-format
 msgid "Replace the value of %s"
 msgstr "Remplacer la valeur de %s"
 
-#: include/ExtraHeaders.php:446
+#: include/ExtraHeaders.php:471
 msgid "Remove"
 msgstr "Supprimer"
 
-#: include/ExtraHeaders.php:548
+#: include/ExtraHeaders.php:573
 msgid "the name is already used by another extra header"
 msgstr "le nom est déjà utilisé par un autre en-tête supplémentaire"
 
-#: include/ExtraHeaders.php:555
+#: include/ExtraHeaders.php:580
 msgid "its value could not be encrypted"
 msgstr "sa valeur n’a pas pu être chiffrée"
 
 #. translators: 1: a header name. 2: why it was refused.
-#: include/ExtraHeaders.php:561
+#: include/ExtraHeaders.php:586
 #, php-format
 msgid "The extra header “%1$s” was not saved: %2$s."
 msgstr "L’en-tête supplémentaire « %1$s » n’a pas été enregistré : %2$s."
 
-#: include/ExtraHeaders.php:578
+#: include/ExtraHeaders.php:603
 msgid "it is not a valid header name"
 msgstr "ce n’est pas un nom d’en-tête valide"
 
-#: include/ExtraHeaders.php:580
+#: include/ExtraHeaders.php:605
 msgid "the plugin sets that header itself"
 msgstr "l’extension définit elle-même cet en-tête"
 
-#: include/ExtraHeaders.php:603
+#: include/ExtraHeaders.php:628
 msgid "its value is empty"
 msgstr "sa valeur est vide"
 
-#: include/ExtraHeaders.php:605
+#: include/ExtraHeaders.php:630
 msgid "its value holds a line break or a control character"
 msgstr "sa valeur contient un saut de ligne ou un caractère de contrôle"
 
@@ -572,7 +576,10 @@ msgstr ""
 msgid ""
 "These extra headers are set by code, and their name or value is empty or not "
 "valid: %s. Correct the code, or leave the header out of it."
-msgstr "Ces en-têtes supplémentaires sont définis par du code, et leur nom ou leur valeur est vide ou non valide : %s. Corrigez le code, ou retirez-en l’en-tête."
+msgstr ""
+"Ces en-têtes supplémentaires sont définis par du code, et leur nom ou leur "
+"valeur est vide ou non valide : %s. Corrigez le code, ou retirez-en l’en-"
+"tête."
 
 #. translators: %s: a list of header names.
 #: include/Settings.php:868
@@ -593,7 +600,12 @@ msgid ""
 "%s. Their name or value is empty or not valid. Every revalidation of this "
 "site is refused until the code is corrected or leaves them out. Then run a "
 "revalidate all: the changes made meanwhile were not sent."
-msgstr "Next.js Revalidate ne peut pas envoyer ces en-têtes supplémentaires, définis par du code : %s. Leur nom ou leur valeur est vide ou non valide. Toute revalidation de ce site est refusée jusqu’à ce que le code soit corrigé ou les retire. Lancez ensuite un « Tout revalider » : les changements faits entre-temps n’ont pas été envoyés."
+msgstr ""
+"Next.js Revalidate ne peut pas envoyer ces en-têtes supplémentaires, définis "
+"par du code : %s. Leur nom ou leur valeur est vide ou non valide. Toute "
+"revalidation de ce site est refusée jusqu’à ce que le code soit corrigé ou "
+"les retire. Lancez ensuite un « Tout revalider » : les changements faits "
+"entre-temps n’ont pas été envoyés."
 
 #. translators: %s: a list of header names.
 #: include/Settings.php:895

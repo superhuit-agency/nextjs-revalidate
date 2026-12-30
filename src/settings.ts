@@ -28,8 +28,39 @@ function changeTabs(target: HTMLElement) {
 	revealLogViewer();
 }
 
+// Any number of extra headers can be saved at once: the button appends an empty
+// row, cloned from the one the server rendered in a template.
+function initExtraHeaders() {
+	const wrapper = document.querySelector(".njr-extra-headers__add") as HTMLElement;
+	// Not there when code supplies the headers.
+	if (!wrapper) return;
+
+	const button = wrapper.querySelector("button");
+	const template = document.querySelector(
+		".njr-extra-headers__template"
+	) as HTMLTemplateElement;
+	const body = document.querySelector(".njr-extra-headers tbody");
+	let index = Number(button.getAttribute("data-next-index"));
+
+	button.addEventListener("click", () => {
+		const row = template.content.firstElementChild.cloneNode(true) as HTMLElement;
+		const inputs = row.querySelectorAll("input");
+
+		inputs.forEach((input) => {
+			input.name = input.name.replace("__i__", String(index));
+		});
+		index++;
+
+		body.appendChild(row);
+		inputs[0].focus();
+	});
+
+	wrapper.hidden = false;
+}
+
 function init() {
 	initLogViewer();
+	initExtraHeaders();
 
 	const tabs = document.querySelectorAll('[role="tab"]');
 	const tabList = document.querySelector('[role="tablist"]');
