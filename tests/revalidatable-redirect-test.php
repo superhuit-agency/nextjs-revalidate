@@ -734,6 +734,13 @@ namespace {
 	);
 	njr_test_reported( 'editing a disabled redirect reports nothing', [] );
 
+	njr_test_redirect_edited(
+		[ 'url' => '/blog/(.*)', 'regex' => true, 'enabled' => false ],
+		[ 'url' => '/news/(.*)', 'regex' => true, 'enabled' => false ]
+	);
+	njr_test_reported( 'editing a disabled regex redirect reports nothing', [] );
+	njr_test_logged( 'the edited disabled regex redirect is logged, with why', '(source: /news/(.*)) — it is disabled' );
+
 	// An editor can change the source and switch the redirect on in one save.
 	// The path it never redirected from needs nothing; the one it now does.
 	njr_test_redirect_edited(
