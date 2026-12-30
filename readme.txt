@@ -162,9 +162,9 @@ and the redirect itself as Redirection's own `Red_Item`. It is applied last and
 asked once per path, so an edit that changes a redirect's source puts the old
 path and the new one to it separately, and either can be declined on its own.
 
-The filter declines; it cannot admit. A redirect that was never a candidate —
-one whose source is a regular expression — returns before the filter is reached,
-so returning `true` there revalidates nothing.
+The filter declines; it cannot admit. A redirect that was never a candidate — a
+disabled one that was edited, say — returns before the filter is reached, so
+returning `true` there revalidates nothing.
 
 = nextjs_revalidate_log_max_size =
 
