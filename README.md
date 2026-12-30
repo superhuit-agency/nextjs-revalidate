@@ -33,6 +33,13 @@ Sites upgrading from 1.6.x had a single, fully-qualified revalidate URL. It is
 split into a domain and a path automatically on the first admin request after the
 upgrade, custom paths and all — nothing to do by hand.
 
+The saved secret is never sent back to the settings screen, which only says that
+one is saved: leave the field empty to keep it, type a value to replace it, or
+tick **Remove** to clear it. The log viewer on the Debug tab shows it, and the
+extra header values, as `***`; the log file itself is not changed. WordPress's
+own All Settings screen (`/wp-admin/options.php`) still shows the secret, to
+administrators on a single site and to super admins on a network.
+
 ### Extra headers
 
 A front-end can sit behind a protection that lets a request through only if it

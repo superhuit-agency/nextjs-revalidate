@@ -87,6 +87,45 @@ class LogViewerTest extends \WP_Ajax_UnitTestCase {
 		);
 	}
 
+	// Redaction
+	// ====
+
+	public function test_the_secret_and_the_extra_header_values_are_redacted_on_load_and_on_refresh() {
+		$this->enable_logs();
+		update_option( Settings::SETTINGS_SECRET_NAME, 'sh4red s&cret/' );
+		update_option( Settings::SETTINGS_EXTRA_HEADERS_NAME, [ 'X-Token' => 't0ken-value', 'Authorization' => 'Basic ' . base64_encode( 'user:pa55word' ) ] );
+
+		$quoted = [ 'sh4red s&cret/', urlencode( 'sh4red s&cret/' ), rawurlencode( 'sh4red s&cret/' ), 't0ken-value', base64_encode( 'user:pa55word' ), 'pa55word' ];
+		Logger::log( 'quoting ' . implode( ' , ', $quoted ), 'test.php' );
+		$file = file_get_contents( Logger::existing_path() );
+
+		$this->_setRole( 'administrator' );
+		$_POST['nonce'] = wp_create_nonce( LogViewer::ACTION );
+		try {
+			$this->_handleAjax( LogViewer::ACTION );
+		} catch ( WPAjaxDieContinueException $e ) {
+			// The answer is in `_last_response`.
+		}
+		$answer = json_decode( $this->_last_response, true );
+
+		foreach ( [ 'page' => $this->render(), 'refresh' => $answer['data']['html'] ] as $where => $html ) {
+			$this->assertStringContainsString( 'quoting *** , ***', $html, $where );
+			foreach ( $quoted as $value ) {
+				$this->assertStringNotContainsString( esc_html( $value ), $html, $where );
+			}
+		}
+		$this->assertSame( $file, file_get_contents( Logger::existing_path() ), 'Viewing changed the log file.' );
+		$this->assertStringContainsString( 'sh4red s&cret/', $file );
+	}
+
+	public function test_a_redacted_error_line_is_still_tinted() {
+		$this->enable_logs();
+		update_option( Settings::SETTINGS_SECRET_NAME, 'ERROR' );
+		Logger::log( 'failed', 'test.php', Logger::ERROR );
+
+		$this->assertStringContainsString( 'njr-log-viewer__error', LogViewer::body() );
+	}
+
 	// Nothing logged yet
 	// ====
 

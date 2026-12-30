@@ -66,8 +66,8 @@ Precondition: section 1 done.
       its own. (All four stacked means a broken `settings.js`.)
 - [ ] **On Next.js API, confirm the seeded values**: domain
       `http://host.docker.internal:8083`, revalidate path `/revalidate`, secret
-      `my-super-secret` — and no FSE revalidate path field: there is one
-      endpoint from v2. On Debug, confirm "enable logs" is on, and note
+      reading "value saved" over an empty field, with a **Remove** checkbox —
+      and no FSE revalidate path field: there is one endpoint from v2. On Debug, confirm "enable logs" is on, and note
       the log path printed beneath it — the **Log file** oracle reads it.
 - [ ] **On Allow revalidate all, tick `post` and `page`, save.** Expect the
       settings-saved notice and both still ticked after the reload.
@@ -112,7 +112,7 @@ end — do not stop halfway. Before the first step, open Posts in a second tab a
 leave it there: its admin bar still offers revalidate all once the site is no
 longer configured.
 
-- [ ] **Clear the secret, save.** Expect a warning notice at the top of every
+- [ ] **Tick Remove beside the secret, save.** Expect a warning notice at the top of every
       admin screen: "Next.js Revalidate is not configured for this site — its
       secret is missing. Content is still saved, but every revalidation is
       refused…", with a "Configure Next.js Revalidate" link, and no link while
