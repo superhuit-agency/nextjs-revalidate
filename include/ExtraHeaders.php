@@ -370,7 +370,7 @@ class ExtraHeaders {
 				esc_html(
 					sprintf(
 						/* translators: %s: the name of a wp-config.php constant. */
-						defined( self::KEY_CONSTANT )
+						isset( self::keys()['constant'] )
 							? __( 'Some values are still encrypted with this site\'s WordPress salts: changing the salts loses them. Save to encrypt them with %s.', 'nextjs-revalidate' )
 							: __( 'These values are encrypted with this site\'s WordPress salts: changing the salts loses them. Define %s in wp-config.php to use a key of its own.', 'nextjs-revalidate' ),
 						self::KEY_CONSTANT

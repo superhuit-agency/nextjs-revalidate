@@ -485,6 +485,21 @@ check( [] === $settings->unreadable_headers(), 'typing it again makes it readabl
 // The constant
 // ====
 
+// A constant holding nothing gives no key, which only another process can show:
+// this one defines it below with a real one.
+if ( ! in_array( '--empty-constant', $argv, true ) ) {
+	passthru( escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( __FILE__ ) . ' --empty-constant', $status );
+	if ( 0 !== $status ) $failures++;
+}
+else {
+	site();
+	form( [ add_row( 'X-Old', 'salted' ) ] );
+	define( ExtraHeaders::KEY_CONSTANT, '' );
+	check( false !== strpos( screen(), 'in wp-config.php' ), 'an empty constant is no key: the screen still says to define it' );
+	exit( $failures > 0 ? 1 : 0 );
+}
+
+
 site();
 form( [ add_row( 'X-Old', 'salted' ) ] );
 define( ExtraHeaders::KEY_CONSTANT, 'a key of its own' );
