@@ -15,6 +15,11 @@ Contract version **2**, unchanged.
   shown again
   ([ADR 0045](docs/adr/0045-a-site-adds-its-own-headers-encrypted-at-rest.md),
   #228).
+- **Added:** the `nextjs_revalidate_routing_setting_options` filter, with which a
+  site names its own **routing settings**, such as `woocommerce_permalinks`, so
+  that changing one reports a revalidate all, or removes one of WordPress's
+  ([ADR 0044](docs/adr/0044-a-routing-setting-reports-a-revalidate-all.md),
+  #223).
 - **Changed:** basic-auth credentials leave the **revalidate domain**. The
   upgrade, and any later save, turn them into an `Authorization` extra header.
   The request sent is the same.
