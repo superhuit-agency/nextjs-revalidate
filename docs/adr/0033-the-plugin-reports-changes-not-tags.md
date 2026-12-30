@@ -170,3 +170,16 @@ the front-end handles `settings` from its first release either way. Rejected
 because the gap between 2.0 and 2.1 is the same regression as the block menu's:
 settings edits that the timer used to carry would need a manual revalidate all
 for the whole of it.
+
+## Amended for v2.2: a `redirects` subject
+
+Decided while triaging #207. The subjects gain one:
+
+| Subject | Shape | Produced by |
+| --- | --- | --- |
+| `redirects` | `{}` | a **regex redirect** created, edited, deleted, enabled or disabled — ADR 0014, amended |
+
+**Considered: a `redirect` change with no `uri`.** Rejected because the contract
+gives `redirect` a `uri` in every change, and a field removed is what rule 2 calls
+breaking: a front-end reading `uri` without checking could fail the whole request.
+A new subject is ignored under rule 1 by a front-end that does not know it.

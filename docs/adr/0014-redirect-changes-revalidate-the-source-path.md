@@ -212,3 +212,33 @@ still costs one change, and the integration still keeps no memory of its own.
 A redirect change is its own subject rather than a path change because "the
 redirect at `/old/` changed" and "someone named `/old/`" are different facts to a
 front-end that caches redirects apart from pages (ADR 0033).
+
+## Amended for v2.2: a regex redirect reports that redirects changed
+
+Decided while triaging #207. A regex source was skipped because no path can be
+named for it, and because a revalidate all would be a stampede. Skipping it cost
+at most an hour while the front-end ran on a timer. Superstack's front-end has
+dropped its timer, so a cached "no redirect" answer stayed until an operator ran
+revalidate all.
+
+**A regex redirect now reports `{ "subject": "redirects" }`**: redirects changed,
+and the paths cannot be named. The front-end expires its redirect lookups and its
+cached 404s, and no page that resolves to content. The rejection of a revalidate
+all stands: this is the narrower change that record did not consider.
+
+It is sent on the events a literal redirect reports on, under the same rule about
+being enabled: created, edited or deleted while enabled, and enabled or disabled.
+Pending changes merge identical ones, so a bulk operation over regex redirects
+costs one.
+
+**`nextjs_revalidate_should_revalidate_redirect` is not asked.** It decides on a
+source path, and there is none. A site declines this change with
+`nextjs_revalidate_change`. A site that returns `false` for every redirect starts
+sending it, and the changelog says so.
+
+**An edit from a regex source to a literal one stays a gap** on Redirection 5.9.0
+and later. The action carries only the id, for a creation and an edit alike, so
+nothing says the source was a regex. Reporting `redirects` whenever the previous
+state is unknown was rejected: every redirect created would expire every cached
+404 and redirect. Where the previous state is handed over, each side is reported
+by its own rule.
