@@ -416,6 +416,10 @@ class ExtraHeaders {
 				continue;
 			}
 
+			// A row left alone whose header is no longer there under that name:
+			// credentials typed into the domain by the same save replaced it.
+			if ( '' !== $original && '' === $row['value'] ) continue;
+
 			$name = '' !== $original ? $original : $row['name'];
 			if ( '' === $name && '' === $row['value'] ) continue;
 

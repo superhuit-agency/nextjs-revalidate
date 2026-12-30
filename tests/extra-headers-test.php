@@ -394,6 +394,12 @@ update_option( DOMAIN, 'https://x:y@other.test' );
 form( [ old_row( 'Authorization' ) ] );
 check( 'https://other.test' === get_option( DOMAIN ) && [ 'Authorization' => 'Basic ' . base64_encode( 'x:y' ) ] === read(), 'and saved when the row is left alone, the form keeping the new header' );
 
+site();
+form( [ add_row( 'authorization', 'Token old' ) ] );
+update_option( DOMAIN, 'https://x:y@front-end.test' );
+form( [ old_row( 'authorization' ) ] );
+check( [ 'Authorization' => 'Basic ' . base64_encode( 'x:y' ) ] === read() && [] === $GLOBALS['errors'], 'nor is an untouched row refused when the header it named was in another case' );
+
 // The upgrade
 // ====
 
